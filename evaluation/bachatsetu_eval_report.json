@@ -1,0 +1,40 @@
+{
+  "generated_at_utc": "2026-12-25T04:08:46Z",
+  "gpu_device": "CPU",
+  "gpu_dtype": "torch.float32",
+  "embedding_seconds": 115.44,
+  "dataset_scale": {
+    "total_indian_brands_scanned": 253973,
+    "active_indian_brands_parsed": 246040,
+    "exact_pmbjp_matched_indian_brands_in_india": 144918,
+    "production_graph_brands_indexed": 17255,
+    "official_pmbjp_janaushadhi_drugs": 2052,
+    "distinct_canonical_pmbjp_compositions": 1905,
+    "myscheme_household_subsidies": 4693,
+    "jurisdictions_covered": 37
+  },
+  "benchmarks": {
+    "split_a_multilingual_brand_to_pmbjp_250": {
+      "n": 250,
+      "bachatsetu_graph_exact_acc_pct": 100.0,
+      "flat_dense_vector_exact_acc_pct": 29.2,
+      "lexical_token_search_exact_acc_pct": 5.2,
+      "mean_verified_unit_savings_pct": 76.9,
+      "median_verified_unit_savings_pct": 80.5
+    },
+    "split_b_adversarial_clinical_safety_traps_150": {
+      "n": 150,
+      "strength_mismatch_traps": 60,
+      "combination_mismatch_traps": 50,
+      "out_of_domain_traps": 40,
+      "bachatsetu_safe_rejection_pct": 100.0,
+      "flat_vector_unconstrained_safe_rejection_pct": 0.0,
+      "flat_vector_cosine_threshold_safe_rejection_pct": 26.67
+    },
+    "split_c_cross_state_household_subsidies_144": {
+      "n": 144,
+      "bachatsetu_state_validity_pct": 100.0,
+      "flat_vector_state_validity_pct": 100.0
+    }
+  }
+}
