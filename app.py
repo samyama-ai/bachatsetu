@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""FastAPI Interactive Server for BachatSetu v2.0 (बचत-सेतु) — Multilingual Indian Medicine Bill,
-Official 14,000+ PMBJP Kendra Store Locator & Household Subsidy Savings Engine.
+"""FastAPI Interactive Server for BachatSetu v2.3.3 (बचत-सेतु) — Multilingual Indian Medicine Bill,
+Official 22,306 PMBJP Kendra Store Locator & Household Subsidy Savings Engine.
 
-Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using:
+Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using 9 Sarvam AI products:
   - Sarvam Document AI (`Sarvam Vision`, `/doc-ai/v1/job/parse`)
   - Sarvam Saaras v4 (`/speech-to-text` with pharmaceutical `keyterms`)
+  - Sarvam Dictate (`/v2/dictate` structured JSON prescription extraction with spoken self-correction)
   - Sarvam Prism (`/v2/systemone` / `decisions.create` calibrated System-1 verification)
   - Sarvam Bulbul v4 (`/text-to-speech` regional voice summaries)
+  - Sarvam Content Studio (`/voices/clone` stateless consent-gated caregiver voice notes)
   - Mayura / Sarvam Translate (`/translate`, `/text-lid`)
   - Sarvam Token Factory (`gemma4` vision OCR & `embeddinggemma-2` `/v2/embeddings`)
   - Sarvam 105B (`/v1/chat/completions` grounded Doctor & Pharmacist checklist)
-  - Samyama Graph (`Apache-2.0` pure-Rust HNSW + CSR Property Graph)
+  + Mid-call HTTPS API tool webhook (`/api/samvaad/verify-medicine`) for Sarvam Voice Agents (Samvaad)
+  + Samyama Graph (`Apache-2.0` pure-Rust HNSW + CSR Property Graph)
 """
 
 from __future__ import annotations
@@ -73,8 +76,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.3.2 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
-    version="2.3.2",
+    title="BachatSetu (बचत-सेतु) v2.3.3 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
+    version="2.3.3",
     lifespan=_lifespan,
 )
 
