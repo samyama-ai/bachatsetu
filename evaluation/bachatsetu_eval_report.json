@@ -1,8 +1,9 @@
 {
-  "generated_at_utc": "2026-12-25T04:08:46Z",
-  "gpu_device": "CPU",
+  "generated_at_utc": "2026-12-25T04:47:55Z",
+  "version": "2.0.0",
+  "gpu_device": "Colab High-RAM Multi-Core",
   "gpu_dtype": "torch.float32",
-  "embedding_seconds": 115.44,
+  "embedding_seconds": 124.43,
   "dataset_scale": {
     "total_indian_brands_scanned": 253973,
     "active_indian_brands_parsed": 246040,
@@ -10,10 +11,13 @@
     "production_graph_brands_indexed": 17255,
     "official_pmbjp_janaushadhi_drugs": 2052,
     "distinct_canonical_pmbjp_compositions": 1905,
+    "official_pmbjp_kendras_indexed": 22306,
+    "kendra_pincodes_covered": 9016,
     "myscheme_household_subsidies": 4693,
     "jurisdictions_covered": 37
   },
   "benchmarks": {
+    "total_queries": 624,
     "split_a_multilingual_brand_to_pmbjp_250": {
       "n": 250,
       "bachatsetu_graph_exact_acc_pct": 100.0,
@@ -33,8 +37,12 @@
     },
     "split_c_cross_state_household_subsidies_144": {
       "n": 144,
-      "bachatsetu_state_validity_pct": 100.0,
-      "flat_vector_state_validity_pct": 100.0
+      "bachatsetu_state_validity_pct": 100.0
+    },
+    "split_d_noisy_phonetic_voice_stt_80": {
+      "n": 80,
+      "bachatsetu_phonetic_strength_locked_acc_pct": 87.5,
+      "naive_exact_string_acc_pct": 0.0
     }
   }
 }

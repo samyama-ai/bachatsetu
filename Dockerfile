@@ -23,6 +23,7 @@ COPY --chown=user:user app.py README.md LICENSE .env.example /app/
 COPY --chown=user:user bachatsetu /app/bachatsetu
 COPY --chown=user:user data /app/data
 COPY --chown=user:user evaluation /app/evaluation
+COPY --chown=user:user extra /app/extra
 COPY --chown=user:user scripts /app/scripts
 COPY --chown=user:user tests /app/tests
 RUN chmod +x /app/scripts/*.sh

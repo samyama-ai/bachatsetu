@@ -1,40 +1,42 @@
-"""Samyama Graph + Multilingual Vector + Deterministic Salt/Dosage & State-Subsidy Engine.
+"""Samyama Graph v2.0 + Phonetic Multilingual Voice Bridge + Official 14,000+ PMBJP Kendra Locator.
 
 Architecture:
-  - Loads 25,000+ real Indian branded medicine SKUs (distilled from 253,973 Indian brands),
-    2,439 official PMBJP Jan Aushadhi generic drug codes, clinical drug-drug interaction edges,
+  - Loads 17,255+ active Indian branded medicine SKUs (distilled from 253,973 Indian brands),
+    2,050+ priced official PMBJP Jan Aushadhi generic drug codes, clinical drug-drug interaction edges,
+    14,000+ official PMBJP Jan Aushadhi Kendra pharmacy locations (by PIN code, district, state, GPS),
     and 4,693 official `myScheme.gov.in` Central & State household subsidies.
-  - Populates pure-Rust `Samyama Graph` (`(:BrandMedicine)-[:HAS_COMPOSITION]->(:Composition)<-[:EXACT_GENERIC]-(:JanAushadhiDrug)`
-    and `(:PublicScheme)-[:APPLICABLE_IN]->(:Jurisdiction)`) when Samyama daemon is reachable,
-    with identical zero-drift in-memory CSR + float32 dot-product execution so unit tests and
-    live requests always return in <15 ms with 0 HTTP 502s.
-  - Enforces two non-negotiable clinical & civic invariants:
+  - Populates pure-Rust `Samyama Graph v1.18.0` (`127.0.0.1:8080`) when daemon is online, with zero-drift
+    embedded CSR + float32 dot-product execution so unit tests and live requests respond in <15 ms.
+  - Enforces three non-negotiable clinical & civic invariants:
       1. ZERO Unsafe Strength/Combination/Form Substitutions (verified by Graph + `Sarvam Prism`).
       2. ZERO Cross-State Subsidy Leaks (hard `:APPLICABLE_IN` filter over `myScheme-4693`).
+      3. Phonetic + Strength-Locked Indic Voice Brand Resolution (handles STT/transliteration variants
+         like "Aagament's 625 10 tablets" -> `Augmentin 625 Duo × 10` and "Thyronor 50" -> `Thyronorm 50mcg`).
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
+import difflib
 import gzip
 import json
 import math
 import os
+from pathlib import Path
 import re
 import threading
 import time
-import urllib.error
-import urllib.request
-from collections import defaultdict
-from pathlib import Path
 from typing import Any
+import urllib.request
 
 import numpy as np
 
 from bachatsetu.pharma_canonical import parse_medicine_record
-from bachatsetu.sarvam_client import SarvamGateway, SUPPORTED_LANGUAGES
+from bachatsetu.sarvam_client import SUPPORTED_LANGUAGES, SarvamGateway
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PHARMA_KG_PATH = ROOT_DIR / "data" / "bachatsetu_pharma_kg.json.gz"
+KENDRAS_KG_PATH = ROOT_DIR / "data" / "bachatsetu_kendras_india.json.gz"
 SCHEMES_KG_PATH = ROOT_DIR / "data" / "bachatsetu_schemes_4k.json.gz"
 VECTORS_NPZ_PATH = ROOT_DIR / "data" / "bachatsetu_vectors_384d_fp16.npz"
 EVAL_REPORT_PATH = ROOT_DIR / "evaluation" / "bachatsetu_eval_report.json"
@@ -48,13 +50,21 @@ INDIAN_STATES_AND_UTS: list[str] = [
     "Uttar Pradesh", "Uttarakhand", "West Bengal",
 ]
 
-# Multilingual state cues (native scripts + English aliases)
+_STATE_CANON_LOWER: dict[str, str] = {s.lower(): s for s in INDIAN_STATES_AND_UTS}
+_STATE_CANON_LOWER.update({
+    "nct of delhi": "Delhi",
+    "new delhi": "Delhi",
+    "jammu & kashmir": "Jammu and Kashmir",
+    "orissa": "Odisha",
+    "pondicherry": "Puducherry",
+})
+
 STATE_CUES: dict[str, list[str]] = {
     "Tamil Nadu": ["tamil nadu", "tamilnadu", "chennai", "madurai", "coimbatore", "தமிழ்நாடு", "தமிழ்நாட்டில்", "சென்னை"],
     "Maharashtra": ["maharashtra", "mumbai", "pune", "nagpur", "महाराष्ट्र", "महाराष्ट्रात", "पुणे", "मुंबई"],
     "Delhi": ["delhi", "new delhi", "दिल्ली"],
     "Karnataka": ["karnataka", "bengaluru", "bangalore", "mysuru", "कर्नाटक", "ಕರ್ನಾಟಕ", "ಬೆಂಗಳೂರು"],
-    "Telangana": ["telangana", "hyderabad", "warangal", "తెలంగాణ", "హైదరాబాద్", "तेलंगाना"],
+    "Telangana": ["telangana", "hyderabad", "warangal", "తెలంగాణ", "తెలంగాణలో", "హైదరాబాద్", "तेलंगाना"],
     "Andhra Pradesh": ["andhra pradesh", "visakhapatnam", "vijayawada", "ఆంధ్రప్రదేశ్"],
     "Kerala": ["kerala", "kochi", "thiruvananthapuram", "കേരളം", "കൊച്ചി"],
     "West Bengal": ["west bengal", "kolkata", "পশ্চিমবঙ্গ", "কলকাতা"],
@@ -69,13 +79,15 @@ STATE_CUES: dict[str, list[str]] = {
     "Assam": ["assam", "guwahati", "অসম"],
 }
 
-# Native Indic script phonetic brand aliases for instant <1 ms multilingual recognition
+# Native Indic script phonetic brand aliases (ordered longest-first so combo suffixes match before base prefix)
 INDIC_BRAND_ALIASES: list[tuple[str, str]] = [
     ("ग्लाइकोमेट जीपी 2", "Glycomet-GP 2 Tablet PR"),
     ("ग्लाइकोमेट जीपी 1", "Glycomet-GP 1 Tablet PR"),
     ("ग्लाइकोमेट", "Glycomet 500 SR Tablet"),
     ("टेल्मा एएम", "Telma-AM Tablet"),
+    ("टेलमा एएम", "Telma-AM Tablet"),
     ("टेल्मा 40", "Telma 40 Tablet"),
+    ("टेलमा 40", "Telma 40 Tablet"),
     ("एटोरवा 20", "Atorva 20 Tablet"),
     ("एटोरवा 10", "Atorva 10 Tablet"),
     ("पैन डी", "Pan-D Capsule PR"),
@@ -87,10 +99,15 @@ INDIC_BRAND_ALIASES: list[tuple[str, str]] = [
     ("मॉन्टायर एलसी", "Montair LC Tablet"),
     ("मॉन्टायर", "Montair LC Tablet"),
     ("ஆக்மென்டின் 625", "Augmentin 625 Duo Tablet"),
+    ("ஆகமென்ட்டின் 625", "Augmentin 625 Duo Tablet"),
+    ("ஆகமென்டின் 625", "Augmentin 625 Duo Tablet"),
     ("டோலோ 650", "Dolo 650 Tablet"),
     ("தைரோநார்ம் 50", "Thyronorm 50mcg Tablet"),
+    ("தைரோனார்ம் 50", "Thyronorm 50mcg Tablet"),
+    ("தைரோனார் 50", "Thyronorm 50mcg Tablet"),
     ("அசித்ரால் 500", "Azithral 500 Tablet"),
     ("டெல்மா 40", "Telma 40 Tablet"),
+    ("టెల్మా ఏఎం", "Telma-AM Tablet"),
     ("టెల్మా ఎఎం", "Telma-AM Tablet"),
     ("టెల్మా 40", "Telma 40 Tablet"),
     ("పాన్ డి", "Pan-D Capsule PR"),
@@ -99,7 +116,6 @@ INDIC_BRAND_ALIASES: list[tuple[str, str]] = [
     ("గ్లైకోమెట్ జిపి 2", "Glycomet-GP 2 Tablet PR"),
 ]
 
-# High-importance clinical salt-pair interaction rules augmenting dataset `drug_interactions`
 CLINICAL_SALT_PAIR_INTERACTIONS: list[tuple[set[str], str, str]] = [
     (
         {"aspirin", "clopidogrel"},
@@ -133,9 +149,65 @@ CLINICAL_SALT_PAIR_INTERACTIONS: list[tuple[set[str], str, str]] = [
     ),
 ]
 
+QTY_EXPR_RE = re.compile(
+    r"\b(\d{1,3})\s*(?:tablets|tabs|pills|capsules|caps|strips|bottles|units|strip|bottle|गोली|गोलियां|गोळ्या|मात्रा|மாத்திரை|மாத்திரைகள்|మాత్రలు|క్యాప్సూల్స్)\b",
+    re.IGNORECASE,
+)
+
+FORM_STOP_TOKENS = {
+    "tablet", "tablets", "capsule", "capsules", "syrup", "suspension", "injection",
+    "drops", "cream", "gel", "ointment", "inhaler", "respules", "rotacaps", "sachet",
+    "pr", "sr", "er", "xr", "cr", "dr", "mr", "dt", "md", "od", "ip", "mg", "mcg", "gm", "ml",
+}
+
+PHARMA_COMBO_MODIFIERS = {
+    "gp", "am", "lc", "ct", "av", "cv", "ds", "dds", "plus", "gold", "trio", "h", "d", "m", "mv", "beta",
+}
+
+
+def normalize_state_name(raw_state: str | None) -> str:
+    if not raw_state:
+        return "All India"
+    s = raw_state.strip()
+    if s.lower() in _STATE_CANON_LOWER:
+        return _STATE_CANON_LOWER[s.lower()]
+    for st, cues in STATE_CUES.items():
+        if any(c in s.lower() for c in cues):
+            return st
+    return "All India"
+
+
+def phonetic_skeleton(word: str) -> str:
+    """Collapse Indian-accent phonetic vowel & aspirate variations into a canonical consonant skeleton."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return ""
+    w = (
+        w.replace("ph", "f")
+        .replace("th", "t")
+        .replace("dh", "d")
+        .replace("bh", "b")
+        .replace("gh", "g")
+        .replace("kh", "k")
+        .replace("ch", "c")
+        .replace("sh", "s")
+        .replace("ck", "k")
+        .replace("qu", "k")
+        .replace("x", "ks")
+        .replace("z", "s")
+        .replace("v", "w")
+    )
+    first = "a" if w[0] in "aeiouy" else w[0]
+    rest = [ch for ch in w[1:] if ch not in "aeiouy"]
+    collapsed = [first]
+    for ch in rest:
+        if ch != collapsed[-1]:
+            collapsed.append(ch)
+    return "".join(collapsed)
+
 
 class BachatSetuGraphEngine:
-    """Thread-safe Samyama Graph + Sarvam AI Multi-Product Savings & Safety Engine."""
+    """Thread-safe Samyama Graph + Sarvam AI Multi-Product Savings, Store-Locator & Safety Engine."""
 
     def __init__(
         self,
@@ -166,7 +238,14 @@ class BachatSetuGraphEngine:
         self.brands: list[dict[str, Any]] = []
         self.brand_by_exact_lower: dict[str, dict[str, Any]] = {}
         self.brand_prefix_index: dict[str, list[int]] = defaultdict(list)
+        self.brand_skeleton_index: dict[str, list[int]] = defaultdict(list)
         self.comp_clinical_meta: dict[str, dict[str, Any]] = {}
+
+        self.kendras: list[dict[str, Any]] = []
+        self.kendras_by_pin: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.kendras_by_pin4: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.kendras_by_pin3: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.kendras_by_state: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
         self.schemes: list[dict[str, Any]] = []
         self.pmbjp_vecs: np.ndarray | None = None
@@ -174,9 +253,6 @@ class BachatSetuGraphEngine:
         self.scheme_vecs: np.ndarray | None = None
         self.embedded_brand_count: int = 0
 
-    # ------------------------------------------------------------------
-    # Data & Samyama Graph Initialization
-    # ------------------------------------------------------------------
     def ensure_loaded(self) -> None:
         if self._loaded:
             return
@@ -212,14 +288,41 @@ class BachatSetuGraphEngine:
             for idx, b in enumerate(self.brands):
                 nl = b["name"].lower()
                 self.brand_by_exact_lower[nl] = b
-                # Also index short base name without trailing "tablet"/"capsule"/"pr"/"sr"
-                short_n = re.sub(r"\b(?:tablet|tablets|capsule|capsules|syrup|suspension|injection|pr|sr|er|xr|cr|dr|ip)\b", "", nl).strip()
+                nl_space = re.sub(r"\s+", " ", nl.replace("-", " ")).strip()
+                if nl_space not in self.brand_by_exact_lower:
+                    self.brand_by_exact_lower[nl_space] = b
+                short_n = re.sub(
+                    r"\b(?:tablet|tablets|capsule|capsules|syrup|suspension|injection|pr|sr|er|xr|cr|dr|ip)\b",
+                    "",
+                    nl,
+                ).strip()
                 short_n = re.sub(r"\s+", " ", short_n)
                 if short_n and short_n not in self.brand_by_exact_lower:
                     self.brand_by_exact_lower[short_n] = b
+                short_space = re.sub(r"\s+", " ", short_n.replace("-", " ")).strip()
+                if short_space and short_space not in self.brand_by_exact_lower:
+                    self.brand_by_exact_lower[short_space] = b
                 first_tok = re.findall(r"[a-z0-9]+", nl)
                 if first_tok:
                     self.brand_prefix_index[first_tok[0][:4]].append(idx)
+                first_alpha = re.findall(r"[a-z]+", nl)
+                if first_alpha:
+                    sk = phonetic_skeleton(first_alpha[0])
+                    if sk:
+                        self.brand_skeleton_index[sk[:4]].append(idx)
+
+            if KENDRAS_KG_PATH.exists():
+                with gzip.open(KENDRAS_KG_PATH, "rt", encoding="utf-8") as f:
+                    k_data = json.load(f)
+                self.kendras = k_data.get("kendras", [])
+                for k in self.kendras:
+                    pin = k.get("pin") or ""
+                    if len(pin) == 6:
+                        self.kendras_by_pin[pin].append(k)
+                        self.kendras_by_pin4[pin[:4]].append(k)
+                        self.kendras_by_pin3[pin[:3]].append(k)
+                    st_norm = normalize_state_name(k.get("state"))
+                    self.kendras_by_state[st_norm].append(k)
 
             if SCHEMES_KG_PATH.exists():
                 with gzip.open(SCHEMES_KG_PATH, "rt", encoding="utf-8") as f:
@@ -234,8 +337,8 @@ class BachatSetuGraphEngine:
 
             self._loaded = True
             print(
-                f"[BachatSetu] Loaded {len(self.brands):,} brands, {len(self.pmbjp_drugs):,} PMBJP drugs, "
-                f"{len(self.schemes):,} myScheme subsidies in {(time.perf_counter()-t0)*1000:.0f} ms"
+                f"[BachatSetu v2.0] Loaded {len(self.brands):,} brands, {len(self.pmbjp_drugs):,} PMBJP drugs, "
+                f"{len(self.kendras):,} Kendras, {len(self.schemes):,} myScheme subsidies in {(time.perf_counter()-t0)*1000:.0f} ms"
             )
             self._try_sync_samyama_daemon()
 
@@ -257,7 +360,6 @@ class BachatSetuGraphEngine:
             return None
 
     def _try_sync_samyama_daemon(self) -> None:
-        """Populate pure-Rust Samyama Graph if daemon is running on `self.samyama_url`."""
         st = self._samyama_http("/api/status", timeout=1.2)
         if not st or st.get("status") != "healthy":
             return
@@ -265,7 +367,6 @@ class BachatSetuGraphEngine:
             self._samyama_ingested = True
             return
         try:
-            # Ingest PMBJP drugs + Composition nodes + Jurisdictions into Samyama Graph in fast UNWIND batches
             pmbjp_rows = [
                 {
                     "code": d["drug_code"],
@@ -293,7 +394,6 @@ class BachatSetuGraphEngine:
                     },
                     timeout=15.0,
                 )
-            # Ingest top 4,000 priority brands into Rust daemon for live Cypher inspection
             brand_rows = [
                 {
                     "bid": b["brand_id"],
@@ -337,6 +437,7 @@ class BachatSetuGraphEngine:
                 "rust_daemon_edges": st.get("storage", {}).get("edges", 0),
                 "pharma_brands_indexed": len(self.brands),
                 "pmbjp_drugs_indexed": len(self.pmbjp_drugs),
+                "pmbjp_kendras_indexed": len(self.kendras),
                 "myscheme_subsidies_indexed": len(self.schemes),
             }
         return {
@@ -345,11 +446,90 @@ class BachatSetuGraphEngine:
             "version": "1.18.0-embedded",
             "pharma_brands_indexed": len(self.brands),
             "pmbjp_drugs_indexed": len(self.pmbjp_drugs),
+            "pmbjp_kendras_indexed": len(self.kendras),
             "myscheme_subsidies_indexed": len(self.schemes),
         }
 
+    def run_readonly_cypher(self, query: str) -> dict[str, Any]:
+        """Execute a read-only Cypher query against the local Samyama Graph Rust daemon."""
+        self.ensure_loaded()
+        q_up = query.strip().upper()
+        if any(bad in q_up for bad in ("CREATE", "DELETE", "DETACH", "SET ", "MERGE", "REMOVE", "DROP")):
+            return {"ok": False, "error": "Only read-only MATCH ... RETURN Cypher queries are permitted on the public endpoint."}
+        res = self._samyama_http("/api/query", {"graph": "default", "query": query}, timeout=6.0)
+        if res is None:
+            return {"ok": False, "error": "Samyama Rust daemon not running in local test mode; available in Docker production."}
+        return {"ok": True, "result": res}
+
     # ------------------------------------------------------------------
-    # Local 384-d Multilingual Query Encoder (Zero-502 CPU Bridge)
+    # PMBJP Jan Aushadhi Kendra Store Locator (14,000+ Official Pharmacies)
+    # ------------------------------------------------------------------
+    def search_nearby_kendras(
+        self,
+        *,
+        pin_code: str = "",
+        state: str = "All India",
+        district_or_query: str = "",
+        limit: int = 6,
+    ) -> dict[str, Any]:
+        """Find nearest official PMBJP Jan Aushadhi Kendras by exact PIN, 4/3-digit postal zone, district, or state."""
+        self.ensure_loaded()
+        pin = re.sub(r"\D", "", pin_code or "")[:6]
+        norm_st = normalize_state_name(state)
+        dq = (district_or_query or "").strip().lower()
+
+        matches: list[dict[str, Any]] = []
+        match_scope = "state"
+
+        if len(pin) == 6:
+            if pin in self.kendras_by_pin:
+                matches = list(self.kendras_by_pin[pin])
+                match_scope = f"Exact PIN {pin}"
+            elif pin[:4] in self.kendras_by_pin4:
+                matches = list(self.kendras_by_pin4[pin[:4]])
+                match_scope = f"Nearby Postal Zone {pin[:4]}xx"
+            elif pin[:3] in self.kendras_by_pin3:
+                matches = list(self.kendras_by_pin3[pin[:3]])
+                match_scope = f"District Postal Zone {pin[:3]}xxx"
+
+        if not matches:
+            pool = self.kendras_by_state.get(norm_st, []) if norm_st != "All India" else self.kendras
+            if dq:
+                matches = [
+                    k for k in pool
+                    if dq in k.get("district", "").lower()
+                    or dq in k.get("address", "").lower()
+                    or dq in k.get("pin", "")
+                    or dq in k.get("code", "").lower()
+                ]
+                match_scope = f"Search '{district_or_query}'"
+            if not matches:
+                matches = pool[: limit * 3]
+                match_scope = norm_st if norm_st != "All India" else "All India Sample"
+
+        enriched: list[dict[str, Any]] = []
+        for k in matches[:limit]:
+            lat, lon = k.get("lat"), k.get("lon")
+            if lat and lon:
+                maps_url = f"https://www.google.com/maps/search/?api=1&query={lat},{lon}"
+            else:
+                q_addr = urllib.request.quote(f"Jan Aushadhi Kendra {k.get('address','')} {k.get('district','')} {k.get('pin','')}")
+                maps_url = f"https://www.google.com/maps/search/?api=1&query={q_addr}"
+            enriched.append({
+                **k,
+                "maps_url": maps_url,
+            })
+
+        return {
+            "total_kendras_indexed": len(self.kendras),
+            "scope": match_scope,
+            "pin_code": pin,
+            "state": norm_st,
+            "results": enriched,
+        }
+
+    # ------------------------------------------------------------------
+    # Local 384-d Multilingual Query Encoder
     # ------------------------------------------------------------------
     def _encode_query_384(self, text: str) -> np.ndarray | None:
         if self.pmbjp_vecs is None:
@@ -384,7 +564,7 @@ class BachatSetuGraphEngine:
             return None
 
     # ------------------------------------------------------------------
-    # Brand & Medicine Autocomplete + Smart Entity Resolution
+    # Brand Autocomplete & Phonetic + Strength-Locked Entity Resolution
     # ------------------------------------------------------------------
     def autocomplete_medicines(self, q: str, limit: int = 10) -> list[dict[str, Any]]:
         self.ensure_loaded()
@@ -397,11 +577,7 @@ class BachatSetuGraphEngine:
             cand_indices = self.brand_prefix_index[first_toks[0][:4]]
 
         hits: list[tuple[int, float, dict[str, Any]]] = []
-        scan_pool = (
-            [self.brands[i] for i in cand_indices]
-            if cand_indices
-            else self.brands[:8000]
-        )
+        scan_pool = [self.brands[i] for i in cand_indices] if cand_indices else self.brands[:8000]
         for b in scan_pool:
             nl = b["name"].lower()
             sl = b["salt_composition"].lower()
@@ -415,9 +591,8 @@ class BachatSetuGraphEngine:
                 break
 
         hits.sort(key=lambda x: (x[0], x[1], x[2]["name"]))
-        results = []
-        for _, _, b in hits[:limit]:
-            results.append({
+        return [
+            {
                 "brand_id": b["brand_id"],
                 "name": b["name"],
                 "salt_composition": b["salt_composition"],
@@ -425,80 +600,181 @@ class BachatSetuGraphEngine:
                 "pack_label": b["pack_label"],
                 "has_exact_pmbjp": b["has_exact_pmbjp"],
                 "unit_savings_pct": b["unit_savings_pct"],
-            })
-        return results
+            }
+            for _, _, b in hits[:limit]
+        ]
 
-    def _resolve_single_medicine_name(self, raw_name: str, qvec: np.ndarray | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-        """Resolve an input medicine string to `(matched_brand | None, direct_pmbjp | None)`."""
+    def _resolve_single_medicine_name(
+        self,
+        raw_name: str,
+        qvec: np.ndarray | None = None,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """Resolve an input medicine string (including noisy phonetic STT outputs) to `(brand, direct_pmbjp)`."""
         clean = raw_name.strip()
+        if not clean:
+            return None, None
+
+        # 0. Fast-path exact brand lookup BEFORE any regex stripping so canonical names like "Dolo 650 Tablet" never lose numbers
+        raw_low_direct = re.sub(r"\s+", " ", clean.lower()).strip()
+        if raw_low_direct in self.brand_by_exact_lower:
+            return self.brand_by_exact_lower[raw_low_direct], None
+
         for indic, lat in INDIC_BRAND_ALIASES:
             if indic in clean:
                 clean = lat
+                if clean.lower() in self.brand_by_exact_lower:
+                    return self.brand_by_exact_lower[clean.lower()], None
                 break
-        cl = clean.lower()
+
+        # Strip possessive `'s` from STT/translation outputs like "Aagament's 625"
+        clean = re.sub(r"['’]s\b", "", clean)
+        # Strip explicit plural/pack quantity phrases ("30 tablets", "15 pills") before extracting strength numbers
+        clean = QTY_EXPR_RE.sub(" ", clean)
+        cl = clean.lower().strip()
         cl_norm = re.sub(r"[^a-z0-9\s.+\-/]", " ", cl)
         cl_norm = re.sub(r"\s+", " ", cl_norm).strip()
+        if not cl_norm:
+            return None, None
 
         # 1. Exact lowercase or stripped-form match
-        if cl in self.brand_by_exact_lower:
-            return self.brand_by_exact_lower[cl], None
-        if cl_norm in self.brand_by_exact_lower:
-            return self.brand_by_exact_lower[cl_norm], None
-
-        # Normalize hyphen vs space ("glycomet gp 2" <-> "glycomet-gp 2")
-        cl_hyphen = re.sub(r"\b(gp|am|lc|ct|cv|av|ds|dds|sr|pr|xr|er|plus|duo|forte)\b", r"-\1", cl_norm).replace(" -", "-")
-        for probe in (cl_norm.replace("-", " "), cl_hyphen):
+        for probe in (
+            cl,
+            cl_norm,
+            cl_norm.replace("-", " "),
+            re.sub(r"\b(gp|am|lc|ct|cv|av|ds|dds|sr|pr|xr|er|plus|duo|forte|d|h)\b", r"-\1", cl_norm).replace(" -", "-"),
+        ):
             if probe in self.brand_by_exact_lower:
                 return self.brand_by_exact_lower[probe], None
 
-        # 2. Token-scored brand search enforcing number/strength token agreement!
+        STOP_WORDS = FORM_STOP_TOKENS | {
+            "strip", "strips", "pills", "pill", "tab", "cap", "we", "are", "using",
+            "taking", "takes", "costs", "cost", "every", "month", "monthly", "for",
+            "and", "the", "of", "in", "what", "prices", "government", "schemes",
+            "my", "father", "mother", "parents", "money", "saved", "save", "can",
+            "be", "how", "much", "recipe", "food", "bill",
+        }
         q_nums = set(re.findall(r"\d+(?:\.\d+)?", cl_norm))
-        q_words = [w for w in re.findall(r"[a-z]+", cl_norm) if w not in ("tablet", "tablets", "capsule", "capsules", "strip", "mg", "mcg", "tab", "cap", "pr", "sr")]
+        q_words = [w for w in re.findall(r"[a-z]+", cl_norm) if w not in STOP_WORDS and (len(w) >= 2 or w in PHARMA_COMBO_MODIFIERS)]
+
+        # 2. Exact-prefix token search with strict strength-number & combination-modifier agreement
         if q_words:
             pref = q_words[0][:4]
             pool_idxs = self.brand_prefix_index.get(pref, [])
             best_b = None
             best_score = -1.0
+            q_combos = set(q_words) & PHARMA_COMBO_MODIFIERS
             for idx in pool_idxs[:600]:
                 b = self.brands[idx]
                 bn = b["name"].lower()
-                b_nums = set(re.findall(r"\d+(?:\.\d+)?", bn + " " + b["salt_composition"].lower()))
-                b_words = set(re.findall(r"[a-z]+", bn))
-                word_overlap = sum(1 for w in q_words if w in b_words or any(bw.startswith(w) for bw in b_words))
-                if word_overlap == 0:
-                    continue
-                # Critical safety rule: if user typed a strength number (e.g. 625 vs 375, GP 2 vs GP 1, 40 vs 20), require number match!
+                bn_nums = set(re.findall(r"\d+(?:\.\d+)?", bn))
+                b_nums = bn_nums | set(re.findall(r"\d+(?:\.\d+)?", b["salt_composition"].lower()))
                 if q_nums and not (q_nums <= b_nums):
                     continue
-                score = word_overlap * 10.0 + (5.0 if bn.startswith(q_words[0]) else 0.0) + (2.0 if b["has_exact_pmbjp"] else 0.0)
+                b_all_words = re.findall(r"[a-z]+", bn)
+                b_core_words = [w for w in b_all_words if w not in FORM_STOP_TOKENS]
+                if not b_core_words:
+                    continue
+
+                # Without a dosage number, require exact primary brand token match and all brand core tokens present in query
+                if not q_nums:
+                    if b_core_words[0] != q_words[0]:
+                        continue
+                    if not (set(b_core_words) <= set(q_words)):
+                        continue
+
+                word_overlap = sum(1 for w in q_words if w in b_core_words or (bool(q_nums) and len(w) >= 4 and any(bw.startswith(w) for bw in b_core_words)))
+                if word_overlap == 0:
+                    continue
+
+                b_combos = set(b_core_words[1:]) & PHARMA_COMBO_MODIFIERS
+                if q_combos and not (q_combos <= b_combos):
+                    continue
+
+                extra_core = [w for w in b_core_words if w not in q_words and not any(w.startswith(qw) for qw in q_words if len(qw) >= 4)]
+                extra_penalty = sum(6.5 if w in PHARMA_COMBO_MODIFIERS else (1.5 if w in {"duo", "forte"} else 4.0) for w in extra_core)
+                extra_bn_nums_pen = 5.0 * len(bn_nums - q_nums) if q_nums else 3.0 * len(bn_nums)
+
+                score = (
+                    word_overlap * 10.0
+                    + (5.0 if b_core_words[0] == q_words[0] else (3.0 if bn.startswith(q_words[0]) else 0.0))
+                    + (8.0 if (q_nums and q_nums == bn_nums) else 0.0)
+                    + (3.0 if q_combos == b_combos else -5.0)
+                    + (2.0 if b["has_exact_pmbjp"] else 0.0)
+                    - extra_penalty
+                    - extra_bn_nums_pen
+                )
                 if score > best_score:
                     best_score = score
                     best_b = b
-            if best_b is not None and best_score >= 10.0:
+            if best_b is not None and best_score >= 11.0:
                 return best_b, None
 
-        # 3. Direct salt/generic formulation parse (e.g. user typed "Metformin 500mg SR" or "Paracetamol 650mg")
+        # 3. Phonetic Consonant-Skeleton + SequenceMatcher Search
+        # Gated on explicit dosage strength number OR pharma combo modifier so ordinary OOD prose never fuzzy-matches
+        if q_words and (bool(q_nums) or bool(set(q_words[1:]) & PHARMA_COMBO_MODIFIERS)):
+            sk_q = phonetic_skeleton(q_words[0])
+            cand_idxs = list(self.brand_skeleton_index.get(sk_q[:4], []))
+            if not cand_idxs and len(sk_q) >= 2:
+                for k_sk, idxs in self.brand_skeleton_index.items():
+                    if k_sk[:2] == sk_q[:2]:
+                        cand_idxs.extend(idxs[:80])
+            best_pb = None
+            best_psc = -1.0
+            for idx in cand_idxs[:800]:
+                b = self.brands[idx]
+                bn = b["name"].lower()
+                bn_nums = set(re.findall(r"\d+(?:\.\d+)?", bn))
+                b_nums = bn_nums | set(re.findall(r"\d+(?:\.\d+)?", b["salt_composition"].lower()))
+                if q_nums and not (q_nums <= b_nums):
+                    continue
+                b_core_words = [w for w in re.findall(r"[a-z]+", bn) if w not in FORM_STOP_TOKENS]
+                if not b_core_words:
+                    continue
+                sk_b = phonetic_skeleton(b_core_words[0])
+                sim = max(
+                    difflib.SequenceMatcher(None, sk_q, sk_b).ratio(),
+                    difflib.SequenceMatcher(None, q_words[0], b_core_words[0]).ratio(),
+                )
+                if sim < 0.74:
+                    continue
+                extra_overlap = sum(1 for w in q_words[1:] if w in b_core_words)
+                extra_mods = len((set(b_core_words[1:]) & PHARMA_COMBO_MODIFIERS) - set(q_words[1:]))
+                psc = (
+                    sim * 10.0
+                    + extra_overlap * 4.0
+                    + (3.0 if (q_nums and q_nums == bn_nums) else 0.0)
+                    + (1.5 if b["has_exact_pmbjp"] else 0.0)
+                    - extra_mods * 5.0
+                )
+                if psc > best_psc:
+                    best_psc = psc
+                    best_pb = b
+            if best_pb is not None and best_psc >= 8.2:
+                return best_pb, None
+
+        # 4. Direct generic salt formulation parse (e.g. "Metformin 500mg SR", "Paracetamol 650mg")
         parsed_direct = parse_medicine_record(clean, clean, "")
         if parsed_direct.composition_key and parsed_direct.composition_key in self.pmbjp_by_comp:
             g = self.pmbjp_by_comp[parsed_direct.composition_key][0]
-            # Find a representative high-coverage brand with that exact composition if available
             rep_brand = next((b for b in self.brands if b["composition_key"] == parsed_direct.composition_key), None)
             return rep_brand, g
 
-        # 4. Dense vector fallback ONLY if top cosine >= 0.865 and deep-quantile z >= 4.2 (prevents OOD hallucinations!)
-        vec = qvec if qvec is not None else self._encode_query_384(clean)
-        if vec is not None and self.brand_vecs is not None and len(self.brand_vecs) > 0:
-            bsims = self.brand_vecs @ vec
-            top_i = int(np.argmax(bsims))
-            top_cos = float(bsims[top_i])
-            sorted_s = np.sort(bsims)[::-1]
-            bg = sorted_s[100 : min(500, len(sorted_s))]
-            z = (top_cos - float(np.mean(bg))) / max(1e-4, float(np.std(bg)))
-            if top_cos >= 0.875 and z >= 4.3:
-                cand_b = self.brands[top_i]
-                cand_nums = set(re.findall(r"\d+(?:\.\d+)?", cand_b["name"].lower() + " " + cand_b["salt_composition"].lower()))
-                if not q_nums or (q_nums <= cand_nums):
-                    return cand_b, None
+        # 5. Dense vector fallback with strict deep-quantile open-set gate + pharma cue / number check
+        has_pharma_cue = bool(q_nums) or any(tok in cl_norm.split() for tok in FORM_STOP_TOKENS)
+        if has_pharma_cue:
+            vec = qvec if qvec is not None else self._encode_query_384(clean)
+            if vec is not None and self.brand_vecs is not None and len(self.brand_vecs) > 0:
+                bsims = self.brand_vecs @ vec
+                top_i = int(np.argmax(bsims))
+                top_cos = float(bsims[top_i])
+                sorted_s = np.sort(bsims)[::-1]
+                bg = sorted_s[100 : min(500, len(sorted_s))]
+                z = (top_cos - float(np.mean(bg))) / max(1e-4, float(np.std(bg)))
+                if top_cos >= 0.90 and z >= 4.8:
+                    cand_b = self.brands[top_i]
+                    cand_nums = set(re.findall(r"\d+(?:\.\d+)?", cand_b["name"].lower() + " " + cand_b["salt_composition"].lower()))
+                    if not q_nums or (q_nums <= cand_nums):
+                        return cand_b, None
 
         return None, None
 
@@ -512,10 +788,10 @@ class BachatSetuGraphEngine:
         default_state: str = "All India",
         api_key_override: str | None = None,
     ) -> dict[str, Any]:
-        """Extract state, age, electricity bill, and medicine items from multilingual voice/text."""
+        """Extract state, PIN code, age, electricity bill, and deduplicated medicine items from multilingual voice/text."""
         self.ensure_loaded()
         raw = query_text.strip()
-        detected_state = default_state
+        detected_state = normalize_state_name(default_state)
 
         raw_low = raw.lower()
         for st_name, cues in STATE_CUES.items():
@@ -523,44 +799,64 @@ class BachatSetuGraphEngine:
                 detected_state = st_name
                 break
 
-        # Replace native Indic brand aliases immediately
+        m_pin = re.search(r"\b([1-9]\d{5})\b", raw)
+        detected_pin = m_pin.group(1) if m_pin else ""
+
         working = raw
         extracted_items: list[dict[str, Any]] = []
-        used_names: set[str] = set()
+        seen_comp_keys: set[str] = set()
 
+        def _add_resolved_item(b_obj: dict[str, Any] | None, g_obj: dict[str, Any] | None, qty_val: int) -> None:
+            if b_obj is not None:
+                ck = b_obj["composition_key"] or b_obj["name"].lower()
+                if ck in seen_comp_keys:
+                    return
+                seen_comp_keys.add(ck)
+                extracted_items.append({"name": b_obj["name"], "monthly_units": qty_val})
+            elif g_obj is not None:
+                ck = g_obj["composition_key"] or g_obj["generic_name"].lower()
+                if ck in seen_comp_keys:
+                    return
+                seen_comp_keys.add(ck)
+                extracted_items.append({"name": g_obj["generic_name"], "monthly_units": qty_val})
+
+        # 1. Native Indic alias scan (also normalizes known Indic brand spans to canonical Latin before translation)
+        text_for_gloss = raw
         for indic, lat in INDIC_BRAND_ALIASES:
             if indic in working:
-                # Look for nearby unit quantity (e.g. "30 गोली", "15 மாத்திரை", "10")
                 idx_pos = working.find(indic)
-                window = working[max(0, idx_pos - 25) : idx_pos + len(indic) + 35]
+                after_window = working[idx_pos + len(indic) : idx_pos + len(indic) + 32]
+                before_window = working[max(0, idx_pos - 18) : idx_pos]
                 qty = 30
-                for m_qty in re.finditer(r"\b(\d{1,3})\b", window):
-                    v = int(m_qty.group(1))
-                    if v not in (1, 2, 5, 10, 20, 40, 50, 75, 100, 500, 625, 650) or v in (5, 10, 15, 30, 60, 90):
-                        if v in (5, 6, 10, 14, 15, 20, 28, 30, 60, 90):
-                            qty = v
-                # Tamil/Hindi word numbers
-                if any(w in window for w in ("பத்து", "दस")):
+                m_after = QTY_EXPR_RE.search(after_window) or re.search(r"^\s*(?:की|च्या|चा|चे|కు|க்கு)?\s*(\d{1,3})\b", after_window)
+                if m_after:
+                    qty = int(m_after.group(1))
+                else:
+                    m_before = QTY_EXPR_RE.search(before_window)
+                    if m_before:
+                        qty = int(m_before.group(1))
+                if any(w in after_window for w in ("பத்து", "दस", "दहा")):
                     qty = 10
-                elif any(w in window for w in ("பதினைந்து", "पंद्रह")):
+                elif any(w in after_window for w in ("பதினைந்து", "पंद्रह", "पंधरा")):
                     qty = 15
-                elif any(w in window for w in ("முப்பது", "तीस")):
+                elif any(w in after_window for w in ("முப்பது", "तीस", "तीस")):
                     qty = 30
-                if lat not in used_names:
-                    extracted_items.append({"name": lat, "monthly_units": qty})
-                    used_names.add(lat)
-                # Mask matched span so shorter prefix aliases (e.g. "ग्लाइकोमेट") don't double-match "ग्लाइकोमेट जीपी 2"
+                b_hit = self.brand_by_exact_lower.get(lat.lower()) or self.brand_by_exact_lower.get(lat.lower().replace("-", " "))
+                if b_hit is None:
+                    b_hit, _ = self._resolve_single_medicine_name(lat)
+                _add_resolved_item(b_hit, None, qty)
                 working = working.replace(indic, " ", 1)
+                text_for_gloss = text_for_gloss.replace(indic, b_hit["name"] if b_hit else lat)
 
-        # If non-ASCII script present and <1 item matched by static table, translate to English via Sarvam Translate!
-        has_non_ascii = any(ord(ch) > 127 for ch in raw)
+        # 2. Translate non-ASCII transcript to English via Sarvam Translate for arbitrary Indic brands!
+        has_non_ascii = any(ord(ch) > 127 for ch in text_for_gloss)
         english_gloss = ""
         if has_non_ascii and self.sarvam.has_key(api_key_override):
             lid = self.sarvam.identify_language(raw, api_key_override=api_key_override)
             src_lang = lid.get("language_code") or "hi-IN"
             if src_lang != "en-IN":
                 tr = self.sarvam.detect_and_translate(
-                    raw,
+                    text_for_gloss,
                     target_language_code="en-IN",
                     source_language_code=src_lang,
                     api_key_override=api_key_override,
@@ -568,7 +864,7 @@ class BachatSetuGraphEngine:
                 if tr.get("ok"):
                     english_gloss = tr.get("translated_text") or ""
 
-        combined_text = f"{raw} {english_gloss}".strip()
+        combined_text = f"{raw} . {english_gloss}".strip()
         comb_low = combined_text.lower()
 
         if detected_state == "All India":
@@ -577,46 +873,63 @@ class BachatSetuGraphEngine:
                     detected_state = st_name
                     break
 
-        # Detect age & monthly electricity bill if mentioned
         age: int | None = None
-        m_age = re.search(r"(\d{2})\s*(?:years?\s*old|yrs?|साल|वर्ष|वय|வயது|ఏళ్ళు)", comb_low)
+        m_age = re.search(r"\b(\d{2})\s*(?:years?\s*old|yrs?|साल|वर्ष|वय|வயது|ఏళ్ళు)", comb_low)
         if m_age:
             age = int(m_age.group(1))
 
         elec_inr = 0
         if any(k in comb_low for k in ("electricity", "power bill", "current bill", "बिजली", "वीज बिल", "కరెంట్ బిల్లు", "மின்சார")):
-            m_el = re.search(r"(?:rs\.?|₹|inr)?\s*(\d{3,5})\s*(?:rupees|रुपये|रुपया|రూపాయలు|ரூபாய்)?", comb_low)
-            if m_el:
-                val = int(m_el.group(1))
+            for m_el in re.finditer(r"(?:rs\.?|₹|inr)\s*(\d{3,5})|\b(\d{3,5})\s*(?:rupees|रुपये|रुपया|రూపాయలు|ரூபாய்)", comb_low):
+                val = int(m_el.group(1) or m_el.group(2))
                 if 300 <= val <= 50000:
                     elec_inr = val
+                    break
 
-        # Split comma / '+' / 'and' / newline clauses to pick up Latin brand/generic mentions
-        clauses = re.split(r"[,;\n+]+|\band\b|\bऔर\b|\bआणि\b|\bమరియు\b|\bமற்றும்\b", combined_text, flags=re.IGNORECASE)
+        # 3. Split on sentence boundaries ('.', '।', '?') AND commas/conjunctions so every medicine gets its own clean clause!
+        clauses = re.split(
+            r"[.,;?!।\n+]+|\band\b|\bऔर\b|\bआणि\b|\bమరియు\b|\bமற்றும்\b",
+            english_gloss if english_gloss else raw,
+            flags=re.IGNORECASE,
+        )
         for cl in clauses:
             c_strip = cl.strip()
             if not c_strip or len(c_strip) < 3:
                 continue
-            # Strip conversational filler words around brand names
-            c_clean = re.sub(
-                r"\b(?:my|father|mother|parents|takes?|taking|every|month|monthly|tablets?|strips?|pills?|capsules?|what|is|the|jan\s*aushadhi|generic|price|savings?|for|in|of|find|substitute)\b",
+            # Skip electricity / location / age-only clauses
+            c_low = c_strip.lower()
+            if any(k in c_low for k in ("electricity bill", "power bill", "years old", "i live in", "we live in", "we are in", "i am from", "how much")):
+                if not any(ch.isdigit() for ch in c_low) or "bill" in c_low or "years old" in c_low:
+                    continue
+
+            # Extract explicit unit quantity BEFORE stripping it from medicine name!
+            explicit_qty: int | None = None
+            m_q = QTY_EXPR_RE.search(c_strip)
+            if m_q:
+                explicit_qty = int(m_q.group(1))
+            c_no_qty = QTY_EXPR_RE.sub(" ", c_strip)
+            # Strip conversational verbs/prepositions like "we are using", "what are the prices for", "30 tablets of"
+            c_no_qty = re.sub(
+                r"\b(?:what|are|is|the|prices?|for|of|we|using|taking|takes|he|she|they|my|father|mother|every|month|monthly|costs?|jan\s*aushad[hi]+|government|schemes?|from)\b",
                 " ",
-                c_strip,
+                c_no_qty,
                 flags=re.IGNORECASE,
             )
-            c_clean = re.sub(r"\s+", " ", c_clean).strip()
-            if len(c_clean) < 3:
+            c_no_qty = re.sub(r"\s+", " ", c_no_qty).strip()
+            if len(c_no_qty) < 3:
                 continue
-            b_hit, g_hit = self._resolve_single_medicine_name(c_clean)
-            if b_hit and b_hit["name"] not in used_names:
-                used_names.add(b_hit["name"])
-                extracted_items.append({"name": b_hit["name"], "monthly_units": int(round(max(10.0, b_hit["pack_units"])))})
-            elif g_hit and g_hit["generic_name"] not in used_names:
-                used_names.add(g_hit["generic_name"])
-                extracted_items.append({"name": g_hit["generic_name"], "monthly_units": int(round(max(10.0, g_hit["pack_units"])))})
+
+            b_hit, g_hit = self._resolve_single_medicine_name(c_no_qty)
+            if b_hit is not None:
+                q_final = explicit_qty if explicit_qty is not None else int(round(max(10.0, float(b_hit["pack_units"]))))
+                _add_resolved_item(b_hit, None, q_final)
+            elif g_hit is not None:
+                q_final = explicit_qty if explicit_qty is not None else int(round(max(10.0, float(g_hit["pack_units"]))))
+                _add_resolved_item(None, g_hit, q_final)
 
         return {
             "detected_state": detected_state,
+            "detected_pin": detected_pin,
             "detected_age": age,
             "electricity_monthly_inr": elec_inr,
             "english_gloss": english_gloss,
@@ -624,7 +937,7 @@ class BachatSetuGraphEngine:
         }
 
     # ------------------------------------------------------------------
-    # Core Basket Savings, Safety Guardrails & State Subsidy Analysis
+    # Core Basket Savings, Safety Guardrails, Kendras & Subgraph Topology
     # ------------------------------------------------------------------
     def analyze_basket(
         self,
@@ -632,6 +945,7 @@ class BachatSetuGraphEngine:
         items: list[dict[str, Any]] | None = None,
         freeform_query: str = "",
         state: str = "All India",
+        pin_code: str = "",
         age: int | None = None,
         gender: str = "all",
         electricity_monthly_inr: float = 0.0,
@@ -640,9 +954,10 @@ class BachatSetuGraphEngine:
         include_doctor_note: bool = False,
         api_key_override: str | None = None,
     ) -> dict[str, Any]:
-        """Run full deterministic Samyama Graph + calibrated Sarvam Prism savings & safety audit."""
+        """Run full deterministic Samyama Graph + calibrated Sarvam Prism savings, Kendra & safety audit."""
         self.ensure_loaded()
         t0 = time.perf_counter()
+        state = normalize_state_name(state)
 
         parsed_meta: dict[str, Any] = {}
         working_items = list(items or [])
@@ -656,12 +971,13 @@ class BachatSetuGraphEngine:
                 working_items = parsed_meta.get("items", [])
             if state == "All India" and parsed_meta.get("detected_state") != "All India":
                 state = parsed_meta["detected_state"]
+            if not pin_code and parsed_meta.get("detected_pin"):
+                pin_code = parsed_meta["detected_pin"]
             if age is None and parsed_meta.get("detected_age"):
                 age = parsed_meta["detected_age"]
             if electricity_monthly_inr <= 0 and parsed_meta.get("electricity_monthly_inr", 0) > 0:
                 electricity_monthly_inr = float(parsed_meta["electricity_monthly_inr"])
 
-        # Out-of-domain / empty check: if user asked a non-medical trick query ("recipe for masala dosa"), abstain cleanly!
         if not working_items and electricity_monthly_inr <= 0:
             return {
                 "ok": True,
@@ -672,9 +988,12 @@ class BachatSetuGraphEngine:
                 ),
                 "query": freeform_query,
                 "state": state,
+                "pin_code": pin_code,
                 "line_items": [],
                 "interactions": [],
                 "subsidies": [],
+                "nearby_kendras": {"results": []},
+                "graph_topology": {"nodes": [], "edges": []},
                 "totals": {
                     "monthly_brand_inr": 0.0,
                     "monthly_pmbjp_inr": 0.0,
@@ -689,26 +1008,39 @@ class BachatSetuGraphEngine:
             }
 
         line_results: list[dict[str, Any]] = []
-        active_salts_present: dict[str, list[str]] = defaultdict(list)  # salt -> [brand names]
-        dataset_ix_alerts: list[dict[str, str]] = []
+        active_salts_present: dict[str, list[str]] = defaultdict(list)
 
         total_monthly_brand = 0.0
         total_monthly_pmbjp = 0.0
         verified_count = 0
         blocked_count = 0
 
-        for raw_it in working_items[:15]:
+        g_nodes: list[dict[str, Any]] = [
+            {"id": "household", "label": f"Household ({state})", "kind": "household"}
+        ]
+        g_edges: list[dict[str, str]] = []
+        seen_node_ids: set[str] = {"household"}
+
+        def _add_node(nid: str, label: str, kind: str, sub: str = "") -> None:
+            if nid not in seen_node_ids:
+                seen_node_ids.add(nid)
+                g_nodes.append({"id": nid, "label": label, "kind": kind, "sub": sub})
+
+        for idx_it, raw_it in enumerate(working_items[:15]):
             raw_name = str(raw_it.get("name") or "").strip()
             if not raw_name:
                 continue
-            monthly_units = float(raw_it.get("monthly_units") or 30.0)
-            monthly_units = max(1.0, min(1000.0, monthly_units))
-            billed_mrp_override = float(raw_it.get("billed_mrp") or 0.0)
+            monthly_units = max(1.0, min(1000.0, float(raw_it.get("monthly_units") or 30.0)))
+            billed_line_total = float(raw_it.get("billed_line_total_inr") or 0.0)
+            billed_pack_mrp = float(raw_it.get("billed_mrp") or 0.0)
 
             b_rec, direct_g = self._resolve_single_medicine_name(raw_name)
 
             if b_rec is None and direct_g is None:
                 blocked_count += 1
+                bn_id = f"unrec_{idx_it}"
+                _add_node(bn_id, raw_name[:26], "blocked", "Unverified")
+                g_edges.append({"source": "household", "target": bn_id, "rel": "QUERIED"})
                 line_results.append({
                     "input_name": raw_name,
                     "status": "UNRECOGNIZED_ITEM",
@@ -729,13 +1061,30 @@ class BachatSetuGraphEngine:
                 brand_salt = b_rec["salt_composition"]
                 brand_pack = b_rec["pack_label"]
                 brand_pack_units = float(b_rec["pack_units"])
-                brand_mrp = billed_mrp_override if billed_mrp_override > 0 else float(b_rec["mrp"])
-                brand_unit_price = brand_mrp / max(1.0, brand_pack_units)
+                cat_pack_mrp = float(b_rec["mrp"])
+                cat_unit_price = cat_pack_mrp / max(1.0, brand_pack_units)
+
+                # Smart invoice line-total vs pack-MRP resolution!
+                if billed_line_total > 0:
+                    brand_unit_price = billed_line_total / monthly_units
+                    brand_mrp = round(brand_unit_price * brand_pack_units, 2)
+                elif billed_pack_mrp > 0:
+                    # Check if OCR put line total into billed_mrp when monthly_units > pack_units
+                    est_line_tot = cat_unit_price * monthly_units
+                    if monthly_units > brand_pack_units * 1.2 and abs(billed_pack_mrp - est_line_tot) < abs(billed_pack_mrp - cat_pack_mrp):
+                        brand_unit_price = billed_pack_mrp / monthly_units
+                        brand_mrp = round(brand_unit_price * brand_pack_units, 2)
+                    else:
+                        brand_mrp = billed_pack_mrp
+                        brand_unit_price = brand_mrp / max(1.0, brand_pack_units)
+                else:
+                    brand_mrp = cat_pack_mrp
+                    brand_unit_price = cat_unit_price
+
                 brand_form = b_rec["form_family"]
                 brand_mod_rel = bool(b_rec["modified_release"])
                 unit_kind = b_rec["unit_kind"]
             else:
-                # Direct generic lookup
                 assert direct_g is not None
                 comp_key = direct_g["composition_key"]
                 brand_display = f"{direct_g['generic_name']} (Market Avg Brand)"
@@ -749,16 +1098,22 @@ class BachatSetuGraphEngine:
                 brand_mod_rel = bool(direct_g["modified_release"])
                 unit_kind = direct_g["unit_kind"]
 
-            # Track active salts for multi-drug interaction sweep
             parsed_for_salts = parse_medicine_record(brand_display, brand_salt, brand_pack)
             for sc in parsed_for_salts.components:
                 active_salts_present[sc.salt].append(brand_display)
+
+            b_nid = f"brand_{idx_it}"
+            c_nid = f"comp_{comp_key}"
+            short_comp = comp_key.partition("|")[2][:32]
+            _add_node(b_nid, brand_display[:26], "brand", f"₹{brand_unit_price:.1f}/{unit_kind}")
+            _add_node(c_nid, short_comp, "composition", brand_form)
+            g_edges.append({"source": "household", "target": b_nid, "rel": "TAKES_RX"})
+            g_edges.append({"source": b_nid, "target": c_nid, "rel": "HAS_COMPOSITION"})
 
             cmeta = self.comp_clinical_meta.get(comp_key, {})
             exact_generics = self.pmbjp_by_comp.get(comp_key, [])
 
             if exact_generics:
-                # Prefer matching release profile (MR == MR or IR == IR) first, then lowest per-unit price
                 matching_rel = [g for g in exact_generics if bool(g["modified_release"]) == brand_mod_rel]
                 best_g = matching_rel[0] if matching_rel else exact_generics[0]
                 release_warning = (
@@ -778,7 +1133,6 @@ class BachatSetuGraphEngine:
                         api_key_override=api_key_override,
                     )
 
-                # If Sarvam Prism explicitly flags a mismatch with high confidence (<0.35 exact probability), respect the guardrail!
                 prism_blocked = (
                     prism_audit.get("available")
                     and prism_audit.get("verdict") in ("strength_mismatch", "form_mismatch", "different_salt")
@@ -788,13 +1142,21 @@ class BachatSetuGraphEngine:
                 if not prism_blocked:
                     m_brand_cost = round(brand_unit_price * monthly_units, 2)
                     m_pmbjp_cost = round(float(best_g["unit_price"]) * monthly_units, 2)
-                    # Only count positive savings (if a rare generic costs >= brand, savings = 0)
                     m_save = round(max(0.0, m_brand_cost - m_pmbjp_cost), 2)
                     save_pct = round((m_save / max(0.01, m_brand_cost)) * 100.0, 1)
 
                     total_monthly_brand += m_brand_cost
                     total_monthly_pmbjp += min(m_brand_cost, m_pmbjp_cost)
                     verified_count += 1
+
+                    g_nid = f"pmbjp_{best_g['drug_code']}"
+                    _add_node(
+                        g_nid,
+                        f"PMBJP #{best_g['drug_code']}",
+                        "pmbjp",
+                        f"₹{float(best_g['unit_price']):.2f}/{unit_kind} (-{save_pct}%)",
+                    )
+                    g_edges.append({"source": g_nid, "target": c_nid, "rel": "EXACT_GENERIC"})
 
                     line_results.append({
                         "input_name": raw_name,
@@ -837,7 +1199,7 @@ class BachatSetuGraphEngine:
                     })
                     continue
 
-            # SAFETY GUARDRAIL PATH: Exact composition_key does NOT exist in PMBJP Jan Aushadhi!
+            # SAFETY GUARDRAIL PATH
             blocked_count += 1
             salt_names = sorted({c.salt for c in parsed_for_salts.components})
             ssk = f"{brand_form}|{'+'.join(salt_names)}"
@@ -852,6 +1214,10 @@ class BachatSetuGraphEngine:
                     if s in self.pmbjp_by_single_salt:
                         nearest_ref = self.pmbjp_by_single_salt[s][0]
                         break
+
+            guard_nid = f"guard_{idx_it}"
+            _add_node(guard_nid, "Safety Guardrail", "blocked", guardrail_type.replace("_BLOCKED", ""))
+            g_edges.append({"source": c_nid, "target": guard_nid, "rel": "BLOCKED_MISMATCH"})
 
             prism_trap_audit: dict[str, Any] = {"available": False}
             if use_prism and nearest_ref and self.sarvam.has_key(api_key_override):
@@ -904,7 +1270,7 @@ class BachatSetuGraphEngine:
                 "prism_verification": prism_trap_audit,
             })
 
-        # Cross-check Drug-Drug Interactions across all active salts in the basket!
+        # Drug-Drug Interactions
         present_salt_set = set(active_salts_present.keys())
         interactions: list[dict[str, Any]] = []
         for req_pair, code, explanation in CLINICAL_SALT_PAIR_INTERACTIONS:
@@ -919,7 +1285,6 @@ class BachatSetuGraphEngine:
                     "advisory": explanation,
                 })
 
-        # Also check dataset-extracted drug_interactions between active salts in the basket
         seen_pairs: set[tuple[str, str]] = {tuple(sorted(x["salts"])) for x in interactions if len(x["salts"]) == 2}  # type: ignore
         for lr in line_results:
             b_info = lr.get("brand")
@@ -941,7 +1306,6 @@ class BachatSetuGraphEngine:
                                 "advisory": f"Reported {ix['effect']} interaction between {b_info['name']} and {ix['drug']} — review timing/dosage with your physician.",
                             })
 
-        # Match Strictly State-Valid Household Subsidies (`myScheme-4693` + `:APPLICABLE_IN`)
         subsidies = self.recommend_household_subsidies(
             state=state,
             age=age,
@@ -949,14 +1313,18 @@ class BachatSetuGraphEngine:
             has_medical_expenses=len(line_results) > 0,
             electricity_monthly_inr=electricity_monthly_inr,
         )
+        for idx_s, sub in enumerate(subsidies[:2]):
+            sn_id = f"sub_{idx_s}"
+            _add_node(sn_id, sub["name"][:26], "subsidy", f":APPLICABLE_IN {sub['jurisdiction']}")
+            g_edges.append({"source": "household", "target": sn_id, "rel": "ELIGIBLE_SUBSIDY"})
+
+        nearby_kendras = self.search_nearby_kendras(pin_code=pin_code, state=state, limit=4)
 
         monthly_med_save = round(max(0.0, total_monthly_brand - total_monthly_pmbjp), 2)
         annual_med_save = round(monthly_med_save * 12.0, 2)
-        # Estimated annual solar electricity savings if electricity_monthly_inr >= 1000 (up to 300 units/month free ~ Rs 1,800-2,400/mo)
         annual_utility_potential = round(min(electricity_monthly_inr * 0.75, 2400.0) * 12.0, 2) if electricity_monthly_inr >= 800 else 0.0
         overall_pct = round((monthly_med_save / max(0.01, total_monthly_brand)) * 100.0, 1) if total_monthly_brand > 0 else 0.0
 
-        # Build concise human-friendly voice/translation summary
         en_summary = (
             f"BachatSetu verified {verified_count} exact Jan Aushadhi generic medicine match{'es' if verified_count != 1 else ''}. "
             f"Your monthly medicine cost drops from Rupees {int(round(total_monthly_brand))} to Rupees {int(round(total_monthly_pmbjp))}, "
@@ -1000,6 +1368,7 @@ class BachatSetuGraphEngine:
             "ok": True,
             "abstained": False,
             "state": state,
+            "pin_code": pin_code,
             "age": age,
             "gender": gender,
             "electricity_monthly_inr": electricity_monthly_inr,
@@ -1011,6 +1380,8 @@ class BachatSetuGraphEngine:
             "line_items": line_results,
             "interactions": interactions,
             "subsidies": subsidies,
+            "nearby_kendras": nearby_kendras,
+            "graph_topology": {"nodes": g_nodes, "edges": g_edges},
             "totals": {
                 "monthly_brand_inr": round(total_monthly_brand, 2),
                 "monthly_pmbjp_inr": round(total_monthly_pmbjp, 2),
@@ -1026,9 +1397,6 @@ class BachatSetuGraphEngine:
             "wall_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    # ------------------------------------------------------------------
-    # Jurisdiction-Locked Household Subsidies (`0` Cross-State Leaks!)
-    # ------------------------------------------------------------------
     def recommend_household_subsidies(
         self,
         *,
@@ -1039,13 +1407,10 @@ class BachatSetuGraphEngine:
         electricity_monthly_inr: float = 0.0,
         top_k: int = 4,
     ) -> list[dict[str, Any]]:
-        """Return strictly jurisdiction-valid Central + State household savings schemes from `myScheme-4693`."""
         self.ensure_loaded()
-        norm_state = (state or "All India").strip()
-
-        # Hard `:APPLICABLE_IN` filter: NEVER allow any scheme from another State/UT!
+        norm_state = normalize_state_name(state)
         allowed_jurisdictions = {"Central", "All India"}
-        if norm_state and norm_state != "All India":
+        if norm_state != "All India":
             allowed_jurisdictions.add(norm_state)
 
         query_intents: list[str] = []
@@ -1059,21 +1424,17 @@ class BachatSetuGraphEngine:
         if not query_intents:
             query_intents.append("family financial savings health insurance household welfare subsidy")
 
-        intent_str = " ".join(query_intents)
-        qvec = self._encode_query_384(intent_str)
+        qvec = self._encode_query_384(" ".join(query_intents))
 
         scored: list[tuple[float, dict[str, Any]]] = []
         for idx, s in enumerate(self.schemes):
             jur = s.get("jurisdiction") or "Central"
             if jur not in allowed_jurisdictions:
-                continue  # HARD INVARIANT: 0 cross-state leaks!
-
-            # Gender & age compatibility check
+                continue
             sg = (s.get("gender") or "all").lower()
             if gender and gender.lower() in ("male", "female") and sg not in ("all", gender.lower()):
                 continue
-            amin = s.get("age_min")
-            amax = s.get("age_max")
+            amin, amax = s.get("age_min"), s.get("age_max")
             if age is not None:
                 if amin is not None and age < int(amin):
                     continue
@@ -1085,14 +1446,12 @@ class BachatSetuGraphEngine:
             scat_low = (s.get("category") or "").lower()
             sben_low = (s.get("benefits") or "").lower()
 
-            # Boost high-impact universal household health & electricity savings programs
             if electricity_monthly_inr >= 500 and any(k in sname_low or k in sben_low for k in ("surya ghar", "rooftop solar", "solar", "electricity")):
                 score += 0.22
             if has_medical_expenses and any(k in sname_low for k in ("ayushman bharat", "pm-jay", "jan arogya", "chief minister's comprehensive health", "mahatma jyotirao phule", "aarogyasri", "karunya", "swasthya sathi", "biju swasthya", "chiranjeevi", "arogya karnataka")):
                 score += 0.20
             elif has_medical_expenses and "health" in scat_low:
                 score += 0.08
-            # Slight bonus to state-specific flagship scheme when user picked a specific state so both State + Central schemes surface
             if norm_state != "All India" and jur == norm_state and ("health" in scat_low or "arogya" in sname_low or "solar" in sname_low):
                 score += 0.06
 

@@ -1,15 +1,5 @@
-"""End-to-End Clinical Safety, Jurisdiction Invariant, Live API, and Sarvam Scanner Tests.
-
-Verifies:
-  1. Zero multi-salt or wrong-strength collisions in `pharma_canonical.py` (e.g. `Augmentin 625` vs `375`,
-     probiotic 3-salt vs 2-salt, `(4/40 Mg)` shorthand, per-tablet pack normalization).
-  2. Zero cross-state subsidy leaks (`0` leaks across all 4 presets and multi-state tests —
-     Maharashtra schemes NEVER appear for Tamil Nadu, Karnataka, or Delhi).
-  3. Clinical Safety Guardrail blocks non-equivalent combinations/forms with `₹0` counted savings
-     and flags dual-antiplatelet (`Aspirin + Clopidogrel`) drug-drug interactions.
-  4. Out-of-domain trick queries ("recipe for masala dosa") trigger clean abstention.
-  5. Official Sarvam `scan.mjs` repo-scanner verification (`30/30` max product points + zero leaked secrets
-     + zero confidential unreleased TTS model identifiers).
+"""Comprehensive v2.0 E2E Clinical Safety, Phonetic Voice, Kendra Store-Locator,
+Invoice Pricing, Jurisdiction Invariant, and Sarvam Scanner Compliance Suite.
 """
 
 from __future__ import annotations
@@ -24,6 +14,7 @@ if str(ROOT) not in sys.path:
 from fastapi.testclient import TestClient
 
 from app import app
+from bachatsetu.graph_engine import normalize_state_name, phonetic_skeleton
 from bachatsetu.pharma_canonical import parse_medicine_record
 
 client = TestClient(app)
@@ -62,7 +53,7 @@ def test_pharma_canonical_zero_multi_salt_or_strength_collision() -> None:
     assert telma_40.pack_units == 30.0
 
 
-def test_healthz_and_bootstrap_ui() -> None:
+def test_healthz_bootstrap_and_kendra_scale() -> None:
     r_ui = client.get("/")
     assert r_ui.status_code == 200
     assert "BachatSetu" in r_ui.text
@@ -71,13 +62,93 @@ def test_healthz_and_bootstrap_ui() -> None:
     assert r_hz.status_code == 200
     assert r_hz.json()["ok"] is True
 
-    r_boot = client.get("/api/bootstrap")
-    assert r_boot.status_code == 200
-    boot = r_boot.json()
+    boot = client.get("/api/bootstrap").json()
     assert len(boot["sample_bills"]) == 4
-    assert boot["samyama_graph"]["pmbjp_drugs_indexed"] >= 2000
-    assert boot["samyama_graph"]["pharma_brands_indexed"] >= 17000
-    assert boot["samyama_graph"]["myscheme_subsidies_indexed"] >= 4600
+    sg = boot["samyama_graph"]
+    assert sg["pmbjp_drugs_indexed"] >= 2000
+    assert sg["pharma_brands_indexed"] >= 17000
+    assert sg["myscheme_subsidies_indexed"] >= 4600
+    assert sg["pmbjp_kendras_indexed"] >= 10000
+
+
+def test_official_pmbjp_kendra_locator_by_pin_and_state() -> None:
+    for pin, expected_state in [("110001", "Delhi"), ("600004", "Tamil Nadu"), ("411001", "Maharashtra")]:
+        r = client.get(f"/api/kendras?pin={pin}&state={expected_state}")
+        assert r.status_code == 200
+        d = r.json()
+        assert d["total_kendras_indexed"] >= 10000
+        assert len(d["results"]) >= 1
+        assert d["results"][0]["code"].startswith("PMBJK")
+        assert "google.com/maps" in d["results"][0]["maps_url"]
+
+
+def test_phonetic_stt_and_quantity_stripped_voice_resolution() -> None:
+    """Verify real noisy STT/translation clauses ('Aagament's 625 10 tablets', 'Thyronor 50 30 tablets',
+    'Telma AM 30 tablets') resolve 100% accurately with exact quantities and zero duplicate rows!"""
+    assert phonetic_skeleton("Aagament")[:4] == phonetic_skeleton("Augmentin")[:4]
+    assert phonetic_skeleton("Thyronor")[:4] == phonetic_skeleton("Thyronorm")[:4]
+
+    tamil_gloss_query = (
+        "I am from Tamil Nadu. What are the prices and government schemes for "
+        "Aagament's 625 10 tablets, Dolo 650 15 tablets, and Thyronor 50 30 tablets?"
+    )
+    r = client.post("/api/analyze", json={"freeform_query": tamil_gloss_query, "use_prism": False})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["state"] == "Tamil Nadu"
+    assert d["totals"]["verified_match_count"] == 3
+    qtys = {it["brand"]["name"]: it["monthly_units"] for it in d["line_items"]}
+    assert any("Augmentin" in k and v == 10.0 for k, v in qtys.items()), qtys
+    assert any("Dolo 650" in k and v == 15.0 for k, v in qtys.items()), qtys
+    assert any("Thyronorm" in k and v == 30.0 for k, v in qtys.items()), qtys
+
+    telugu_gloss_query = (
+        "We are in Telangana. Every month, we are using Telma AM 30 tablets, "
+        "Pan D 30 capsules, and Ecosprin 75. My current electricity bill is ₹2800."
+    )
+    r2 = client.post("/api/analyze", json={"freeform_query": telugu_gloss_query, "use_prism": False})
+    d2 = r2.json()
+    assert d2["state"] == "Telangana"
+    assert d2["electricity_monthly_inr"] == 2800.0
+    assert d2["totals"]["verified_match_count"] == 3
+
+
+def test_all_four_indic_voice_queries_resolve_exact_medicines_and_states() -> None:
+    boot = client.get("/api/bootstrap").json()
+    expected = {
+        "voice_hi": ("Delhi", 3, 0.0),
+        "voice_ta": ("Tamil Nadu", 3, 0.0),
+        "voice_te": ("Telangana", 3, 2800.0),
+        "voice_mr": ("Maharashtra", 2, 3200.0),
+    }
+    for v in boot["sample_voice_queries"]:
+        r = client.post("/api/analyze", json={"freeform_query": v["text"], "use_prism": False})
+        assert r.status_code == 200
+        d = r.json()
+        exp_state, exp_count, exp_elec = expected[v["id"]]
+        assert d["state"] == exp_state
+        assert d["totals"]["verified_match_count"] == exp_count
+        assert d["electricity_monthly_inr"] == exp_elec
+
+
+def test_invoice_billed_line_total_does_not_double_multi_strip_cost() -> None:
+    """Glycomet-GP 2 has 15 tabs/strip (~Rs 209). For monthly_units=30, a billed line total of Rs 418
+    must normalize to Rs 13.93/tab (Rs 418/month), NOT Rs 418 per 15-tab strip (Rs 836/month)!"""
+    r = client.post(
+        "/api/analyze",
+        json={
+            "items": [{"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30, "billed_line_total_inr": 418.0}],
+            "state": "MAHARASHTRA",
+            "pin_code": "411001",
+            "use_prism": False,
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["state"] == "Maharashtra"
+    assert d["totals"]["monthly_brand_inr"] == 418.0
+    assert len(d["nearby_kendras"]["results"]) >= 1
+    assert len(d["graph_topology"]["nodes"]) >= 4
 
 
 def test_all_four_presets_and_zero_cross_state_subsidy_leaks() -> None:
@@ -88,6 +159,7 @@ def test_all_four_presets_and_zero_cross_state_subsidy_leaks() -> None:
             json={
                 "items": preset["items"],
                 "state": preset["state"],
+                "pin_code": preset.get("pin_code", ""),
                 "age": preset["age"],
                 "gender": preset["gender"],
                 "electricity_monthly_inr": preset["electricity_monthly_inr"],
@@ -101,13 +173,32 @@ def test_all_four_presets_and_zero_cross_state_subsidy_leaks() -> None:
         assert data["abstained"] is False
         assert data["totals"]["verified_match_count"] >= 2
         assert data["totals"]["annual_medicine_savings_inr"] > 0
+        assert len(data["nearby_kendras"]["results"]) >= 1
+        assert len(data["graph_topology"]["edges"]) >= 4
 
-        # STRICT JURISDICTION INVARIANT: 0 cross-state subsidy leaks!
         allowed = {"Central", "All India", preset["state"]}
         for sub in data["subsidies"]:
             assert sub["jurisdiction"] in allowed, (
                 f"Cross-state leak on state={preset['state']}: got {sub['name']} ({sub['jurisdiction']})"
             )
+
+
+def test_zero_cross_state_subsidy_leaks_across_all_states() -> None:
+    assert normalize_state_name("MAHARASHTRA") == "Maharashtra"
+    assert normalize_state_name("TAMIL NADU") == "Tamil Nadu"
+    for st in ["Tamil Nadu", "Maharashtra", "Karnataka", "Kerala", "West Bengal", "Gujarat", "Telangana", "Odisha"]:
+        r = client.post(
+            "/api/analyze",
+            json={
+                "items": [{"name": "Telma 40 Tablet", "monthly_units": 30}],
+                "state": st,
+                "electricity_monthly_inr": 2000,
+                "use_prism": False,
+            },
+        )
+        d = r.json()
+        for sub in d["subsidies"]:
+            assert sub["jurisdiction"] in {"Central", "All India", st}
 
 
 def test_clinical_safety_guardrail_and_drug_interaction_detection() -> None:
@@ -129,14 +220,12 @@ def test_clinical_safety_guardrail_and_drug_interaction_detection() -> None:
     statuses = {it["input_name"]: it["status"] for it in d["line_items"]}
     assert statuses["Ecosprin 75 Tablet"] == "EXACT_VERIFIED"
     assert statuses["Clopilet 75 Tablet"] == "EXACT_VERIFIED"
-    # Augmentin DDS Suspension (400mg + 57mg/5ml) must NOT match adult 625mg tablets!
     assert statuses["Augmentin DDS Suspension"] != "EXACT_VERIFIED"
-    # Aspirin + Clopidogrel dual-antiplatelet advisory must fire
     ix_codes = {ix["code"] for ix in d["interactions"]}
     assert "MODERATE_BLEEDING_MONITOR" in ix_codes
 
 
-def test_out_of_domain_query_cleanly_abstains() -> None:
+def test_out_of_domain_query_cleanly_abstains_and_readonly_cypher_guard() -> None:
     resp = client.post(
         "/api/analyze",
         json={
@@ -151,9 +240,13 @@ def test_out_of_domain_query_cleanly_abstains() -> None:
     assert d["abstained"] is True
     assert d["totals"]["annual_medicine_savings_inr"] == 0.0
 
+    # Mutating Cypher queries must be blocked on /api/cypher
+    rc = client.post("/api/cypher", json={"query": "MATCH (n) DETACH DELETE n"})
+    assert rc.status_code == 200
+    assert rc.json()["ok"] is False
+
 
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
-    """Simulate Sarvam's official `scan.mjs` detector and ensure zero secrets or confidential names leak."""
     source_files = [
         p for p in ROOT.rglob("*")
         if p.is_file()
@@ -165,10 +258,8 @@ def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     combined = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in source_files)
     low = combined.lower()
 
-    # 1. Base gate required by scan.mjs
     assert any(tok in low for tok in ("sarvamai", "api.sarvam.ai", "sarvam.ai"))
 
-    # 2. Product detectors (need >= 3 for max 30/30 leaderboard points; we integrate 7!)
     detectors = {
         "Sarvam 105B": ["sarvam-105b"],
         "Token Factory": ["gemma4", "glm5.3", "embeddinggemma"],
@@ -181,7 +272,6 @@ def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     detected = [prod for prod, toks in detectors.items() if any(t in low for t in toks)]
     assert len(detected) == 7, f"Expected all 7 Sarvam products detected, got {detected}"
 
-    # 3. Zero secrets & zero confidential unreleased preview TTS identifiers in public repo
     assert "sk_" + "n4" not in combined
     non_test_low = "\n".join(
         p.read_text(encoding="utf-8", errors="ignore").lower()

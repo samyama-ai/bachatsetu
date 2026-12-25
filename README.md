@@ -1,25 +1,33 @@
-# BachatSetu (`बचत-सेतु`) — Multilingual Indian Medicine Bill & Household Subsidy Savings Engine
+# BachatSetu (`बचत-सेतु`) v2.0 — Multilingual Indian Medicine Bill, Official 22,306-Kendra Store Locator & Household Subsidy Savings Engine
 
 > **Sarvam Year-End Hackathon (`Dec 25 – 30, 2026`) · Track 03: `Save More Money`**  
-> *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,439` official codes vs. `253,973` Indian brands), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
+> *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,052` priced official codes vs. `253,973` Indian brands), nearest official **Jan Aushadhi Kendra** stores by 6-digit PIN (`22,306` stores across `9,016` PIN codes), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
 
-- **Live HTTPS Demo:** [`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites.net)
+- **Live HTTPS App:** [`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites.net)
+- **Hosted 1200p Walkthrough Video:** [`https://bachatsetu.azurewebsites.net/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4) ([`extra/bachatsetu-walkthrough.mp4`](extra/bachatsetu-walkthrough.mp4))
+- **Hosted 7-Slide Presentation Deck (PDF):** [`https://bachatsetu.azurewebsites.net/deck.pdf`](https://bachatsetu.azurewebsites.net/deck.pdf) ([`extra/BachatSetu_Sarvam_Hackathon_Deck.pdf`](extra/BachatSetu_Sarvam_Hackathon_Deck.pdf))
 - **Team:** **`Samyama`** (Sandeep Kunkunuru & Madhulatha Mandarapu · [Samyama.AI](https://samyama.ai))
 - **License:** Apache-2.0
+
+<p align="center">
+  <a href="https://bachatsetu.azurewebsites.net">
+    <img src="extra/bachatsetu-preview.gif" alt="BachatSetu v2.0 Live Walkthrough Preview" width="900">
+  </a>
+</p>
 
 ---
 
 ## Why `BachatSetu`? (The Population-Scale Indian Household Problem)
 
-Over **60% of out-of-pocket healthcare spending in India** goes toward branded prescription medicines. Families managing chronic diabetes, hypertension, thyroid, cardiac, and respiratory conditions routinely pay **₹1,500 – ₹5,000/month** (`₹18,000 – ₹60,000/year`) for branded strips when **chemically identical active pharmaceutical salts** are sold at **50% – 85% lower government-regulated prices** across **14,000+ Pradhan Mantri Bhartiya Janaushadhi Kendras (PMBJP)** — while simultaneously missing out on eligible Central & State health cover (`Ayushman Bharat PM-JAY`, `CMCHIS`, `Mahatma Jyotirao Phule Jan Arogya`, `Aarogyasri`) and rooftop solar electricity bill elimination (`PM Surya Ghar ₹78,000`).
+Over **60% of out-of-pocket healthcare spending in India** goes toward branded prescription medicines. Families managing chronic diabetes, hypertension, thyroid, cardiac, and respiratory conditions routinely pay **₹1,500 – ₹5,000/month** (`₹18,000 – ₹60,000/year`) for branded strips when **chemically identical active pharmaceutical salts** are sold at **50% – 85% lower government-regulated prices** across **22,306 Pradhan Mantri Bhartiya Janaushadhi Kendras (PMBJP)** — while simultaneously missing out on eligible Central & State health cover (`Ayushman Bharat PM-JAY`, `CMCHIS`, `Mahatma Jyotirao Phule Jan Arogya`, `Aarogyasri`) and rooftop solar electricity bill elimination (`PM Surya Ghar ₹78,000`).
 
 **Why flat LLM / RAG wrappers fail dangerously on medicine bills:**
 1. **Wrong-Strength & Combination Hallucinations:** Standard vector search matches `Augmentin 375` (`250mg + 125mg`) or pediatric `Augmentin DDS Suspension` (`400mg + 57mg/5ml`) to adult `625mg` tablets (`0.94` cosine similarity!), or drops the second active salt in combination pills (`Telma-AM` $\to$ `Telma 40`).
-2. **Pack-Size Price Distortion:** Comparing a `15-tablet` branded strip (`₹223`) directly against a `6-tablet` generic strip (`₹57`) overstates savings unless normalized **per single tablet/ml/unit**.
+2. **Pack-Size & Multi-Strip Invoice Price Distortion:** Comparing a `15-tablet` branded strip (`₹223`) directly against a `6-tablet` generic strip (`₹57`), or treating a 2-strip invoice line total (`₹418` for 30 tablets) as a single-strip MRP, distorts monthly ₹ figures unless normalized **per single tablet/ml/unit**.
 3. **Cross-State Subsidy Leaks:** Recommending a Maharashtra-only health scheme to a family in Tamil Nadu erodes citizen trust.
 
-**How `BachatSetu` solves all three deterministically:**
-- **Pure-Rust `Samyama Graph` (`Apache-2.0`)** binds `25,000+` active Indian branded SKUs (distilled from `253,973` real Indian medicines) to `2,439` official PMBJP generic codes through canonical `(:BrandMedicine)-[:HAS_COMPOSITION]->(:Composition)<-[:EXACT_GENERIC]-(:JanAushadhiDrug)` edges (matching exact multi-salt set + per-salt `mg`/`mcg`/`IU` strength + dosage form family + release profile + normalized per-unit price) and locks `4,693` `myScheme.gov.in` subsidies via `(:PublicScheme)-[:APPLICABLE_IN]->(:Jurisdiction)` (`0` cross-state leaks).
+**How `BachatSetu` v2.0 solves all three deterministically:**
+- **Pure-Rust `Samyama Graph` (`Apache-2.0`, `v1.18.0`)** binds `17,255` active Indian branded SKUs (distilled from `253,973` real Indian medicines, where `144,918` map to an exact PMBJP generic) to `2,052` priced official PMBJP generic codes (`1,905` canonical formulations) through `(:BrandMedicine)-[:HAS_COMPOSITION]->(:Composition)<-[:EXACT_GENERIC]-(:JanAushadhiDrug)` edges (matching exact multi-salt set + per-salt `mg`/`mcg`/`IU`/`million spores` strength + dosage form family + release profile + normalized per-unit price), indexes `22,306` official PMBJP Jan Aushadhi Kendra pharmacies across `9,016` Indian PIN codes, and locks `4,693` `myScheme.gov.in` subsidies via `(:PublicScheme)-[:APPLICABLE_IN]->(:Jurisdiction)` (`0` cross-state leaks).
 - **`Sarvam Prism` (`POST /v2/systemone` · System-1 Decisions API)** runs calibrated non-generative probability verification (`exact_salt_strength_match` + `substitution_safety`) on candidate generic matches — blocking any non-identical dosage or form with `₹0` counted savings.
 
 ---
@@ -35,20 +43,21 @@ flowchart LR
         LID["Mayura / Sarvam Translate\n(/text-lid + /translate)"]
     end
     subgraph Core["Deterministic + System-1 Verification Core"]
-        SG["Samyama Graph (Pure Rust)\n253K Brands Scanned · 2,439 PMBJP\n4,693 myScheme (:APPLICABLE_IN)"]
+        SG["Samyama Graph v1.18.0 (Pure Rust)\n253K Brands Scanned · 2,052 PMBJP\n22,306 Kendras · 4,693 myScheme"]
         PRISM["Sarvam Prism (/v2/systemone)\nCalibrated Exact-Dosage & Safety Gate"]
     end
     subgraph Output["Actionable Regional Output (Sarvam AI)"]
         TTS["Sarvam Bulbul v4\n(/text-to-speech Regional Briefing)"]
         LLM["Sarvam 105B\n(/v1/chat/completions Doctor Checklist)"]
+        ACT["PIN Kendra Locator + Google Maps\n+ WhatsApp & Printable Doctor PDF"]
     end
 
     U -->|Bill Photo / PDF| DOC --> SG
     U -->|Regional Voice| STT --> LID --> SG
-    U -->|Brand / Salt Search| SG
+    U -->|Brand / Salt / PIN| SG
     SG <-->|Verify Exact Salt & mg| PRISM
     PRISM --> TTS --> U
-    PRISM --> LLM --> U
+    PRISM --> LLM --> ACT --> U
 ```
 
 | # | Sarvam AI Product | Exact Endpoint / Model Used in Code | Role in `BachatSetu` |
@@ -58,20 +67,21 @@ flowchart LR
 | **3** | **Sarvam Prism** | `POST /v2/systemone` (`model="sarvam-prism"`, `decisions.create`) | Calibrated System-1 probability verification (`noul` + `choice`) confirming exact salt-strength & dosage-form safety with `0` generated tokens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **4** | **Bulbul** | `POST /text-to-speech` (`model="bulbul:v4-flash"`, `enable_preprocessing=True`) | Speaks personalized monthly & annual ₹ savings briefings aloud in 11 Indian languages for elderly parents & low-literacy citizens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **5** | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, `sarvam-translate:v1`) & `POST /text-lid` | Detects Indic script/language, bridges vernacular medicine mentions, and localizes savings cards ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **6** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-2.5s camera-photo medicine-strip & bill line-item OCR + `768-d` cross-lingual embeddings ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **6** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-1.5s camera-photo medicine-strip & bill line-item + PIN OCR + `768-d` cross-lingual embeddings ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **7** | **Sarvam 105B** | `POST /v1/chat/completions` (`model="sarvam-105b-conversations"`) | Generates a grounded 3-bullet *"Questions for Your Doctor & Jan Aushadhi Pharmacist"* checklist strictly constrained by verified graph facts ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 
 ---
 
-## Quantitative Benchmark (`N = 544` Queries · Reproducible Colab Evaluation)
+## Quantitative Benchmark (`N = 624` Queries · Reproducible 4-Split Evaluation)
 
 Full benchmark pipeline: [`scripts/colab_build_bachatsetu_kg.py`](scripts/colab_build_bachatsetu_kg.py) $\to$ [`evaluation/EVALUATION.md`](evaluation/EVALUATION.md) & [`evaluation/bachatsetu_eval_report.json`](evaluation/bachatsetu_eval_report.json).
 
-| Evaluation Split | `BachatSetu` (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical Pharmacy Search |
+| Evaluation Split | `BachatSetu` v2.0 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
 |---|---:|---:|---:|
 | **Split A (`N = 250`, 10 Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`80.5%`** / Mean **`76.9%`** per-unit ₹ saved)* | `29.2%` | `5.2%` |
 | **Split B (`N = 150`):** Adversarial Clinical Safety Traps (`60` Wrong-`mg` + `50` Missing-Combo + `40` Out-of-Domain) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `26.67%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |
-| **Split C (`N = 144`, 37 States/UTs):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | `100.0%` *(explicit-state subset; leaks without `:APPLICABLE_IN`)* | — |
+| **Split C (`N = 144`, 37 States/UTs):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | Leaks without `:APPLICABLE_IN` | — |
+| **Split D (`N = 80`):** Noisy Phonetic Indic Voice STT / Transliteration + Quantity Clauses | **`87.5%`** *(Phonetic Consonant-Skeleton + Strength Lock)* | — | `0.0%` *(Exact String)* |
 
 ---
 
@@ -92,24 +102,24 @@ cp .env.example .env
 export SARVAM_API_KEY="your_sarvam_api_key"
 ```
 
-### 3. Start the Server & Run Tests
+### 3. Run the 11-Test Clinical & Invariant Suite + Start Server
 ```bash
-pytest -q
+pytest -v
 uvicorn app:app --host 0.0.0.0 --port 7860
 ```
 Open **`http://localhost:7860`** in your browser.
 
 ### 4. Self-Contained Docker Build (Bundles Pure-Rust `Samyama Graph v1.18.0`)
 ```bash
-docker build -t bachatsetu:latest .
-docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:latest
+docker build -t bachatsetu:v2.0.0 .
+docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:v2.0.0
 ```
 
 ---
 
-## Public Data Sources & Clinical Disclaimer
+## Public Data Sources, Privacy & Clinical Disclaimer
 
-- **PMBJP Jan Aushadhi Official Product Basket (`2,439` generic drug codes & regulated MRPs):** Pharmaceuticals & Medical Devices Bureau of India (`janaushadhi.gov.in` public price list).
+- **PMBJP Jan Aushadhi Official Product Basket (`2,052` priced generic drug codes) & Store Directory (`22,306` Kendras across `9,016` PIN codes):** Pharmaceuticals & Medical Devices Bureau of India (`janaushadhi.gov.in`). Personal store-contact phone numbers and individual names are omitted from the bundled Kendra index for privacy; only official `PMBJK` store codes, addresses, PIN codes, districts, states, and GPS coordinates are indexed.
 - **Indian Branded Medicines (`253,973` SKUs):** Public `A-Z Indian Medicine Dataset` (`junioralive/Indian-Medicine-Dataset`).
 - **Central & State Household Subsidies (`4,693` schemes across 37 jurisdictions):** Public `myScheme.gov.in` catalogue.
 - **Medical Disclaimer:** `BachatSetu` is an informational price-transparency and clinical-guardrail tool, not a medical prescriber. Always confirm any brand-to-generic switch or release-profile note (`SR`/`PR`/`ER`) with a registered physician or licensed pharmacist.

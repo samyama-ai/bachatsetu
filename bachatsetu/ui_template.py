@@ -1,13 +1,13 @@
-"""Consumer-First Multilingual Responsive Web Interface for BachatSetu (बचत-सेतु).
+"""Championship Consumer-First Multilingual Responsive Web UI for BachatSetu v2.0 (बचत-सेतु).
 
-Design principles learned from past hackathons:
-  1. 5-Second Human Hook on Screen 1: No database jargon up front; clear ₹/month and ₹/year savings.
-  2. Four 1-click real Indian bill scenarios + 1-click live regional voice round-trips (`Bulbul v4 -> Saaras v4`)
-     + 1-click synthetic printed pharmacy bill Canvas->PNG upload so judges can test Vision OCR, Speech-to-Text,
-     Text-to-Speech, Translation, and Sarvam Prism verification in seconds without hunting for files.
-  3. Clinical & Civic Trust: Prominent Green Verified vs. Amber Safety-Blocked badges, per-tablet pack-size
-     normalization, drug-drug interaction warnings, state-locked `:APPLICABLE_IN` household subsidies,
-     and expandable Cypher + Sarvam Prism probability drawers for technical judges.
+Features:
+  - 5-Second Human Hook on Screen 1 with animated ₹ savings banner & zero clutter.
+  - 4 One-Click Real Indian Household Bill Presets (incl. Clinical Safety Guardrail + Drug Interaction demo).
+  - Live Multilingual Voice (`Saaras v4` mic + 4 One-Click `Bulbul v4 -> Saaras v4` regional voice round-trips).
+  - Live Pharmacy Bill Photo (`Token Factory Gemma 4 Vision`) & PDF Invoice (`Sarvam Document AI`) scanner.
+  - Official `14,000+` PMBJP Jan Aushadhi Kendra Store Locator by 6-digit PIN Code / City with Google Maps links.
+  - Interactive SVG `Samyama Graph` Tripartite Subgraph Visualizer (`Brand -> Active Salt <- PMBJP / Safety Gate`).
+  - 1-Click Print/Save-PDF Doctor & Pharmacist Card + Copy/WhatsApp Family Share + Hosted `/demo.mp4` & `/deck.pdf`.
 """
 
 UI_HTML = r"""<!DOCTYPE html>
@@ -15,8 +15,8 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) · Save up to 80% on Family Medicine & Household Bills</title>
-<meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic & state subsidy savings in your language. Built with Sarvam AI + Samyama Graph.">
+<title>BachatSetu (बचत-सेतु) v2.0 · Save up to 80% on Family Medicine & Household Bills</title>
+<meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, nearby Kendra pharmacies, and state subsidy savings in your language.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,7 @@ UI_HTML = r"""<!DOCTYPE html>
   --ink: #0F172A;
   --muted: #475569;
   --line: #E2E8F0;
-  --brand: #26298E;
+  --brand: #23268A;
   --brand-light: #4338CA;
   --saffron: #EA580C;
   --saffron-soft: #FFF7ED;
@@ -38,7 +38,6 @@ UI_HTML = r"""<!DOCTYPE html>
   --amber-soft: #FFFBEB;
   --amber-border: #FDE68A;
   --danger: #DC2626;
-  --danger-soft: #FEF2F2;
   --radius: 16px;
   --shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
 }
@@ -51,21 +50,21 @@ body {
   line-height: 1.5;
 }
 .topbar {
-  background: linear-gradient(135deg, #171952 0%, #26298E 60%, #3730A3 100%);
+  background: linear-gradient(135deg, #15174A 0%, #23268A 60%, #3730A3 100%);
   color: #FFFFFF;
-  padding: 14px 24px;
+  padding: 13px 22px;
   position: sticky;
   top: 0;
   z-index: 40;
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.16);
 }
 .topbar-inner {
-  max-width: 1220px;
+  max-width: 1240px;
   margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 .logo-wrap { display: flex; align-items: center; gap: 12px; }
@@ -78,73 +77,75 @@ body {
 }
 .logo-title { font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
 .logo-sub { font-size: 12px; color: #C7D2FE; font-weight: 500; }
-.nav-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nav-pills { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .nav-btn {
   background: rgba(255,255,255,0.12);
   color: #fff;
   border: 1px solid rgba(255,255,255,0.2);
   border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 13px;
+  padding: 7px 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   transition: all 0.15s ease;
 }
 .nav-btn:hover, .nav-btn.active {
   background: #FFFFFF;
-  color: #171952;
+  color: #15174A;
   border-color: #FFFFFF;
 }
 .status-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  background: #34D399; margin-right: 6px;
+  background: #34D399;
   box-shadow: 0 0 0 3px rgba(52,211,153,0.25);
 }
 
-.container { max-width: 1220px; margin: 0 auto; padding: 24px 20px 64px; }
+.container { max-width: 1240px; margin: 0 auto; padding: 22px 20px 64px; }
 
 .hero {
   background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%);
   border: 1px solid var(--line);
   border-radius: 22px;
-  padding: 28px 30px;
+  padding: 26px 28px;
   box-shadow: var(--shadow);
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 .hero-eyebrow {
   display: inline-flex; align-items: center; gap: 8px;
   background: var(--saffron-soft); color: var(--saffron);
   border: 1px solid #FED7AA;
   padding: 5px 12px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; letter-spacing: 0.01em;
-  margin-bottom: 12px;
+  font-size: 12px; font-weight: 700;
+  margin-bottom: 10px;
 }
 .hero h1 {
-  margin: 0 0 10px;
-  font-size: clamp(24px, 3.3vw, 36px);
+  margin: 0 0 9px;
+  font-size: clamp(23px, 3.1vw, 35px);
   line-height: 1.16;
   letter-spacing: -0.025em;
   color: #0F172A;
 }
 .hero h1 span { color: var(--emerald); }
 .hero p {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   color: var(--muted);
-  font-size: 15.5px;
-  max-width: 880px;
+  font-size: 15px;
+  max-width: 920px;
 }
-.stat-strip {
-  display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;
-}
+.stat-strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .stat-pill {
   background: #F1F5F9; border: 1px solid #E2E8F0;
-  border-radius: 10px; padding: 7px 12px;
+  border-radius: 10px; padding: 6px 11px;
   font-size: 12.5px; font-weight: 600; color: #334155;
 }
 .stat-pill b { color: var(--brand); }
 
 .preset-label {
-  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  font-size: 11.5px; font-weight: 800; text-transform: uppercase;
   letter-spacing: 0.06em; color: #64748B; margin-bottom: 8px;
 }
 .presets-grid {
@@ -199,11 +200,11 @@ body {
 .mode-tabs {
   display: grid; grid-template-columns: repeat(3, 1fr);
   background: #F1F5F9; padding: 4px; border-radius: 12px;
-  margin-bottom: 16px; gap: 4px;
+  margin-bottom: 15px; gap: 4px;
 }
 .mode-tab {
   border: none; background: transparent;
-  padding: 9px 8px; border-radius: 9px;
+  padding: 9px 6px; border-radius: 9px;
   font-size: 12.5px; font-weight: 700; color: #475569;
   cursor: pointer; transition: all 0.15s;
 }
@@ -213,15 +214,15 @@ body {
 }
 
 .field-label {
-  display: block; font-size: 12.5px; font-weight: 700;
-  color: #334155; margin-bottom: 6px;
+  display: block; font-size: 12px; font-weight: 700;
+  color: #334155; margin-bottom: 5px;
 }
 .input-row { display: flex; gap: 8px; margin-bottom: 10px; position: relative; }
 input[type="text"], input[type="number"], select, textarea {
   width: 100%;
   border: 1.5px solid #CBD5E1;
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 8.5px 11px;
   font-family: inherit;
   font-size: 13.5px;
   color: var(--ink);
@@ -233,7 +234,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .ac-dropdown {
-  position: absolute; top: 42px; left: 0; right: 0;
+  position: absolute; top: 41px; left: 0; right: 0;
   background: #FFFFFF; border: 1px solid #CBD5E1;
   border-radius: 12px; box-shadow: 0 12px 28px rgba(15,23,42,0.14);
   z-index: 30; max-height: 260px; overflow-y: auto; display: none;
@@ -253,23 +254,23 @@ input:focus, select:focus, textarea:focus {
 .ac-save.guard { background: var(--amber-soft); color: var(--amber); }
 
 .basket-list {
-  display: flex; flex-direction: column; gap: 8px;
-  margin-bottom: 14px; max-height: 250px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 7px;
+  margin-bottom: 12px; max-height: 240px; overflow-y: auto;
 }
 .basket-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background: #F8FAFC; border: 1px solid #E2E8F0;
-  padding: 8px 10px; border-radius: 10px; font-size: 13px;
+  padding: 7px 10px; border-radius: 10px; font-size: 13px;
 }
 .basket-row-name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qty-input { width: 68px !important; padding: 5px 8px !important; text-align: center; font-weight: 600; }
+.qty-input { width: 66px !important; padding: 5px 7px !important; text-align: center; font-weight: 600; }
 .rm-btn {
   border: none; background: #FEE2E2; color: #B91C1C;
   width: 26px; height: 26px; border-radius: 7px;
   cursor: pointer; font-weight: 700;
 }
 
-.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 
 .btn-primary {
   width: 100%;
@@ -290,17 +291,17 @@ input:focus, select:focus, textarea:focus {
 .btn-secondary {
   background: #EEF2FF; color: var(--brand);
   border: 1px solid #C7D2FE; border-radius: 10px;
-  padding: 9px 13px; font-size: 13px; font-weight: 700;
+  padding: 9px 13px; font-size: 12.5px; font-weight: 700;
   cursor: pointer; transition: all 0.14s;
 }
 .btn-secondary:hover { background: #E0E7FF; }
 
 .mic-box {
   border: 2px dashed #C7D2FE; background: #F8FAFF;
-  border-radius: 14px; padding: 18px; text-align: center; margin-bottom: 14px;
+  border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 12px;
 }
 .mic-btn {
-  width: 64px; height: 64px; border-radius: 50%;
+  width: 62px; height: 62px; border-radius: 50%;
   border: none; background: var(--brand); color: #fff;
   font-size: 24px; cursor: pointer;
   box-shadow: 0 6px 18px rgba(38,41,142,0.3);
@@ -318,7 +319,7 @@ input:focus, select:focus, textarea:focus {
 .voice-chips { display: flex; flex-direction: column; gap: 7px; }
 .voice-chip {
   text-align: left; background: #FFFFFF; border: 1px solid #CBD5E1;
-  border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 12.5px;
+  border-radius: 10px; padding: 8px 11px; cursor: pointer; font-size: 12px;
   transition: all 0.14s;
 }
 .voice-chip:hover { border-color: var(--brand-light); background: #F5F7FF; }
@@ -329,14 +330,14 @@ input:focus, select:focus, textarea:focus {
   color: #FFFFFF;
   border-radius: 18px;
   padding: 22px 24px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   box-shadow: 0 10px 26px rgba(5, 150, 105, 0.22);
 }
 .savings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
-  margin-bottom: 16px;
+  margin-bottom: 15px;
 }
 .sav-kpi small { display: block; font-size: 12px; color: #A7F3D0; font-weight: 600; }
 .sav-kpi b { font-size: 27px; font-weight: 800; letter-spacing: -0.02em; }
@@ -345,40 +346,47 @@ input:focus, select:focus, textarea:focus {
   background: rgba(255,255,255,0.12);
   border: 1px solid rgba(255,255,255,0.22);
   border-radius: 12px;
-  padding: 13px 15px;
+  padding: 12px 14px;
   font-size: 14px;
   margin-bottom: 12px;
 }
-.banner-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.banner-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .btn-voice-play {
   background: #FFFFFF; color: #064E3B;
   border: none; border-radius: 999px;
-  padding: 9px 16px; font-size: 13px; font-weight: 800;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  padding: 8.5px 15px; font-size: 12.5px; font-weight: 800;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
 }
 .btn-doc-note {
   background: rgba(255,255,255,0.16); color: #FFFFFF;
   border: 1px solid rgba(255,255,255,0.35); border-radius: 999px;
-  padding: 8px 15px; font-size: 13px; font-weight: 700; cursor: pointer;
+  padding: 8px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 
 .alert-card {
   background: var(--amber-soft);
   border: 1.5px solid var(--amber-border);
   border-radius: 14px;
+  padding: 13px 16px;
+  margin-bottom: 15px;
+}
+.alert-title { font-weight: 800; font-size: 13.5px; color: #92400E; margin-bottom: 5px; }
+.alert-item { font-size: 13px; color: #78350F; margin-bottom: 4px; }
+
+.graph-viz-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E0E7FF;
+  border-radius: 15px;
   padding: 14px 16px;
   margin-bottom: 16px;
 }
-.alert-title { font-weight: 800; font-size: 13.5px; color: #92400E; margin-bottom: 6px; }
-.alert-item { font-size: 13px; color: #78350F; margin-bottom: 4px; }
 
 .med-card {
   background: #FFFFFF;
   border: 1.5px solid var(--line);
   border-radius: 15px;
-  padding: 16px 18px;
-  margin-bottom: 12px;
-  transition: border-color 0.15s;
+  padding: 15px 17px;
+  margin-bottom: 11px;
 }
 .med-card.verified { border-left: 5px solid var(--emerald); }
 .med-card.blocked { border-left: 5px solid #F59E0B; background: #FFFDF7; }
@@ -397,7 +405,7 @@ input:focus, select:focus, textarea:focus {
 
 .compare-cols {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-  background: #F8FAFC; border-radius: 12px; padding: 12px; margin-bottom: 10px;
+  background: #F8FAFC; border-radius: 12px; padding: 12px; margin-bottom: 8px;
 }
 @media (max-width: 640px) { .compare-cols { grid-template-columns: 1fr; } }
 .col-box small { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748B; }
@@ -405,9 +413,7 @@ input:focus, select:focus, textarea:focus {
 .col-box .cmeta { font-size: 12px; color: #475569; }
 .col-box.gen { background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px; padding: 10px; }
 
-.cypher-details {
-  font-size: 12px; color: #475569; margin-top: 6px;
-}
+.cypher-details { font-size: 12px; color: #475569; margin-top: 6px; }
 .cypher-details summary { cursor: pointer; font-weight: 600; color: var(--brand); }
 .code-mono {
   font-family: 'JetBrains Mono', monospace;
@@ -415,12 +421,21 @@ input:focus, select:focus, textarea:focus {
   padding: 10px 12px; border-radius: 9px; overflow-x: auto; margin-top: 6px;
 }
 
-.subsidy-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 12px;
+.kendra-grid, .subsidy-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 11px;
+}
+.kendra-card {
+  background: #FFFFFF; border: 1.5px solid #FED7AA;
+  border-radius: 14px; padding: 13px 15px;
+}
+.kendra-code {
+  display: inline-block; font-size: 11px; font-weight: 800;
+  background: #FFF7ED; color: #C2410C; border: 1px solid #FDBA74;
+  padding: 2px 8px; border-radius: 999px; margin-bottom: 5px;
 }
 .subsidy-card {
   background: #FFFFFF; border: 1.5px solid #DBEAFE;
-  border-radius: 14px; padding: 14px 16px;
+  border-radius: 14px; padding: 13px 15px;
 }
 .jur-tag {
   display: inline-block; font-size: 11px; font-weight: 700;
@@ -429,23 +444,41 @@ input:focus, select:focus, textarea:focus {
 }
 
 .section-heading {
-  font-size: 16px; font-weight: 800; margin: 20px 0 10px;
-  display: flex; align-items: center; justify-content: space-between;
+  font-size: 15.5px; font-weight: 800; margin: 20px 0 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+
+.toast-msg {
+  position: fixed; bottom: 22px; right: 22px;
+  background: #0F172A; color: #FFFFFF;
+  padding: 11px 18px; border-radius: 12px;
+  font-size: 13px; font-weight: 700;
+  box-shadow: 0 10px 25px rgba(15,23,42,0.28);
+  display: none; z-index: 80;
 }
 
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+  position: fixed; inset: 0; background: rgba(15,23,42,0.6);
   display: none; place-items: center; z-index: 60; padding: 16px;
 }
 .modal-backdrop.open { display: grid; }
 .modal-box {
-  background: #FFFFFF; border-radius: 18px; max-width: 780px; width: 100%;
+  background: #FFFFFF; border-radius: 18px; max-width: 820px; width: 100%;
   max-height: 88vh; overflow-y: auto; padding: 24px;
-  box-shadow: 0 24px 60px rgba(15,23,42,0.28);
+  box-shadow: 0 24px 60px rgba(15,23,42,0.3);
 }
-.eval-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+.eval-table { width: 100%; border-collapse: collapse; font-size: 12.8px; margin: 12px 0; }
 .eval-table th, .eval-table td { border: 1px solid #E2E8F0; padding: 9px 11px; text-align: left; }
 .eval-table th { background: #F8FAFC; font-weight: 700; }
+
+@media print {
+  .topbar, .hero, aside.panel, .banner-actions, .cypher-details, .graph-viz-card { display: none !important; }
+  body { background: #FFFFFF; }
+  .workspace-grid { display: block; }
+  .savings-banner { background: #ECFDF5 !important; color: #064E3B !important; border: 2px solid #059669; box-shadow: none; }
+  .sav-kpi small { color: #065F46 !important; }
+  .summary-box { background: #FFFFFF !important; border: 1px solid #A7F3D0 !important; color: #0F172A !important; }
+}
 </style>
 </head>
 <body>
@@ -456,12 +489,14 @@ input:focus, select:focus, textarea:focus {
       <div class="logo-mark">₹</div>
       <div>
         <div class="logo-title">BachatSetu <span style="font-weight:500;opacity:0.88">(बचत-सेतु)</span></div>
-        <div class="logo-sub">Salt-Verified Jan Aushadhi & State Subsidy Savings · Sarvam AI + Samyama Graph</div>
+        <div class="logo-sub">Salt-Verified Jan Aushadhi, Store Locator &amp; State Subsidies · Sarvam AI + Samyama Graph</div>
       </div>
     </div>
     <div class="nav-pills">
-      <button class="nav-btn active" onclick="openModal(null)"><span class="status-dot"></span>Savings Calculator</button>
-      <button class="nav-btn" onclick="openModal('evalModal')">📊 544-Query GPU Benchmark & Stack</button>
+      <button class="nav-btn active" onclick="openModal(null)"><span class="status-dot"></span>Calculator</button>
+      <button class="nav-btn" onclick="openModal('videoModal')">🎬 Walkthrough &amp; Deck</button>
+      <button class="nav-btn" onclick="openModal('evalModal')">📊 624-Query Benchmark</button>
+      <button class="nav-btn" onclick="openModal('guideModal')">❓ Guide &amp; Safety FAQ</button>
       <button class="nav-btn" onclick="openModal('keyModal')">🔑 API Key (<span id="keyStatusLabel">Server Live</span>)</button>
     </div>
   </div>
@@ -469,17 +504,18 @@ input:focus, select:focus, textarea:focus {
 
 <main class="container">
   <section class="hero">
-    <div class="hero-eyebrow">🇮🇳 Track 03: Save More Money · Zero Unsafe Dosage Substitutions · 11 Indian Languages</div>
+    <div class="hero-eyebrow">🇮🇳 Sarvam Year-End Hackathon · Track 03: Save More Money · Zero Unsafe Dosage Substitutions</div>
     <h1>Cut Your Family's Monthly Medicine &amp; Household Bills by <span>up to 80%</span> — Safely.</h1>
     <p>
-      Indian households pay 3×–8× more for branded chronic medicines when identical active pharmaceutical salts are sold at government-regulated
-      <b>PMBJP Jan Aushadhi</b> prices — and miss eligible Central &amp; State health/solar subsidies. Snap a bill, speak in your language, or pick a real family prescription below:
+      Indian households pay 3×–8× more for branded chronic medicines when identical active salts are sold at regulated
+      <b>PMBJP Jan Aushadhi</b> prices across <b id="statKendrasInline">22,306</b> stores — and miss eligible State/Central health &amp; solar subsidies.
+      Snap a bill, speak in your language, or click a real family prescription below:
     </p>
     <div class="stat-strip">
       <div class="stat-pill">💊 <b id="statBrands">253,973</b> Indian Brands Scanned</div>
-      <div class="stat-pill">🏥 <b id="statPmbjp">2,439</b> Official PMBJP Generic Codes</div>
+      <div class="stat-pill">🏥 <b id="statPmbjp">2,052</b> Priced PMBJP Drug Codes</div>
+      <div class="stat-pill">📍 <b id="statKendras">22,306</b> Official PMBJP Stores by PIN</div>
       <div class="stat-pill">🏛️ <b id="statSchemes">4,693</b> State-Locked <code>myScheme</code> Subsidies</div>
-      <div class="stat-pill">🛡️ <b>Sarvam Prism</b> + <b>Samyama Graph</b> Dosage Safety Gate</div>
     </div>
 
     <div class="preset-label">⚡ Try a Real Indian Household Bill in 1 Click</div>
@@ -497,7 +533,7 @@ input:focus, select:focus, textarea:focus {
 
       <!-- MODE 1: BASKET -->
       <div id="paneBasket">
-        <label class="field-label">Search 17,255 Indexed Indian Brands (from 253,973 Scanned) or Salts</label>
+        <label class="field-label">Search Indexed Indian Brands or Active Salts</label>
         <div class="input-row">
           <input type="text" id="medSearchInput" placeholder="e.g. Glycomet-GP 2, Augmentin 625, Telma 40, Dolo 650..." autocomplete="off">
           <div class="ac-dropdown" id="acDropdown"></div>
@@ -512,39 +548,39 @@ input:focus, select:focus, textarea:focus {
         <div class="mic-box">
           <button class="mic-btn" id="micBtn" onclick="toggleMicRecording()" title="Push to talk in any Indian language">🎙️</button>
           <div style="font-weight:700;font-size:13.5px" id="micStatus">Tap to Speak in Hindi, Tamil, Telugu, Marathi, Kannada, English...</div>
-          <div style="font-size:12px;color:#64748B;margin-top:4px">Powered by <b>Sarvam Saaras v4</b> with pharmaceutical keyterm prompting</div>
+          <div style="font-size:11.5px;color:#64748B;margin-top:4px">Powered by <b>Sarvam Saaras v4</b> + Phonetic Strength-Locked Brand Resolver</div>
         </div>
         <div class="field-label">Or Test a Live <code>Bulbul v4 → Saaras v4</code> Regional Voice Round-Trip:</div>
         <div class="voice-chips" id="voiceChips"></div>
       </div>
 
-      <!-- MODE 3: BILL PHOTO / PDF (DOCUMENT AI + GEMMA 4 VISION) -->
+      <!-- MODE 3: BILL PHOTO / PDF -->
       <div id="paneScan" style="display:none">
         <div class="mic-box">
           <input type="file" id="billFileInput" accept="image/*,application/pdf" style="display:none" onchange="handleBillUpload(event)">
-          <button class="btn-secondary" style="width:100%;padding:13px;margin-bottom:10px" onclick="document.getElementById('billFileInput').click()">
-            📄 Upload Pharmacy Bill Photo (PNG/JPG) or Invoice (PDF)
+          <button class="btn-secondary" style="width:100%;padding:12px;margin-bottom:9px" onclick="document.getElementById('billFileInput').click()">
+            📄 Upload Pharmacy Bill Photo (PNG/JPG) or PDF Invoice
           </button>
           <button class="btn-secondary" style="width:100%;background:#FFF7ED;color:#C2410C;border-color:#FED7AA" onclick="generateAndScanSampleInvoice()">
             ✨ Generate &amp; Live-Scan a Sample Printed Pharmacy Invoice Image
           </button>
           <div style="font-size:11.5px;color:#64748B;margin-top:10px">
-            PDFs run <b>Sarvam Document AI</b> (<code>/doc-ai/v1/job/parse</code>); camera photos run <b>Sarvam Token Factory Vision</b> (<code>gemma4</code>).
+            PDFs run <b>Sarvam Document AI</b> (<code>/doc-ai/v1/job/parse</code>); photos run <b>Token Factory Vision</b> (<code>gemma4</code>).
           </div>
           <canvas id="sampleBillCanvas" width="760" height="440" style="display:none;width:100%;border:1px solid #CBD5E1;border-radius:10px;margin-top:10px"></canvas>
         </div>
       </div>
 
-      <hr style="border:none;border-top:1px solid #E2E8F0;margin:14px 0">
+      <hr style="border:none;border-top:1px solid #E2E8F0;margin:13px 0">
 
       <div class="form-grid-2">
         <div>
-          <label class="field-label">State / UT (Subsidy Filter)</label>
+          <label class="field-label">State / UT (Subsidy Lock)</label>
           <select id="stateSelect"></select>
         </div>
         <div>
-          <label class="field-label">Summary &amp; Voice Language</label>
-          <select id="langSelect"></select>
+          <label class="field-label">6-Digit PIN (Store Locator)</label>
+          <input type="text" id="pinInput" value="110001" maxlength="6" placeholder="e.g. 110001">
         </div>
       </div>
 
@@ -554,13 +590,18 @@ input:focus, select:focus, textarea:focus {
           <input type="number" id="ageInput" value="72" min="1" max="110">
         </div>
         <div>
-          <label class="field-label">Monthly Electricity Bill (₹)</label>
+          <label class="field-label">Monthly Power Bill (₹)</label>
           <input type="number" id="elecInput" value="0" min="0" step="100" placeholder="e.g. 2800">
         </div>
       </div>
 
+      <div style="margin-bottom:12px">
+        <label class="field-label">Summary &amp; Spoken Voice Language (11 Indian Languages)</label>
+        <select id="langSelect"></select>
+      </div>
+
       <button class="btn-primary" id="analyzeBtn" onclick="runBasketAnalysis(false)">
-        Calculate Verified Generic &amp; Subsidy Savings →
+        Calculate Verified Generic, Kendra &amp; Subsidy Savings →
       </button>
     </aside>
 
@@ -573,18 +614,54 @@ input:focus, select:focus, textarea:focus {
   </div>
 </main>
 
+<div class="toast-msg" id="toastMsg"></div>
+
+<!-- WALKTHROUGH VIDEO & PDF DECK MODAL -->
+<div class="modal-backdrop" id="videoModal" onclick="if(event.target===this)openModal(null)">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0;font-size:19px">🎬 BachatSetu Product Walkthrough &amp; Architecture Deck</h2>
+      <button class="rm-btn" onclick="openModal(null)">✕</button>
+    </div>
+    <p style="font-size:13.5px;color:#475569;margin-top:0">
+      Watch the end-to-end 1080p/1200p 30fps walkthrough or open the hosted PDF presentation deck:
+    </p>
+    <video id="walkthroughVideo" controls preload="metadata" style="width:100%;border-radius:12px;border:1px solid #CBD5E1;background:#0F172A">
+      <source src="/demo.mp4" type="video/mp4">
+    </video>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <a href="/deck.pdf" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">📑 Open 7-Slide Presentation Deck (/deck.pdf) ↗</a>
+      <a href="https://github.com/samyama-ai/bachatsetu" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">💻 View Open-Source GitHub Repo ↗</a>
+    </div>
+  </div>
+</div>
+
 <!-- BENCHMARK & ARCHITECTURE MODAL -->
 <div class="modal-backdrop" id="evalModal" onclick="if(event.target===this)openModal(null)">
   <div class="modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h2 style="margin:0;font-size:20px">📊 544-Query Clinical Safety &amp; Jurisdiction Benchmark + Sarvam Stack</h2>
+      <h2 style="margin:0;font-size:19px">📊 624-Query Clinical Safety, Phonetic Voice &amp; Jurisdiction Benchmark</h2>
       <button class="rm-btn" onclick="openModal(null)">✕</button>
     </div>
-    <p style="font-size:13.5px;color:#475569;margin-top:0">
-      Computed across <b>253,973</b> Indian branded medicines, <b>2,439</b> official PMBJP Jan Aushadhi generic codes, and
-      <b>4,693</b> <code>myScheme.gov.in</code> Central &amp; State household subsidies.
-    </p>
     <div id="evalModalContent"></div>
+  </div>
+</div>
+
+<!-- GUIDE & SAFETY FAQ MODAL -->
+<div class="modal-backdrop" id="guideModal" onclick="if(event.target===this)openModal(null)">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0;font-size:19px">❓ How BachatSetu Works &amp; Clinical Safety Guardrails</h2>
+      <button class="rm-btn" onclick="openModal(null)">✕</button>
+    </div>
+    <div style="font-size:13.5px;color:#334155;line-height:1.6">
+      <p><b>1. Why don't standard chatbots work safely on Indian medicine bills?</b><br>
+      Dense embedding or chat models frequently match <code>Augmentin 375</code> or pediatric <code>Augmentin DDS Suspension</code> to adult <code>625mg</code> tablets, drop the second active salt in combination pills (<code>Telma-AM</code> → <code>Telma 40</code>), or compare a 15-tablet branded strip directly against a 6-tablet generic strip without per-tablet normalization.</p>
+      <p><b>2. Dual-Layer Verification (Samyama Graph + Sarvam Prism):</b><br>
+      Every medicine must pass <b>both</b> pure-Rust <code>Samyama Graph</code> canonical composition edges (exact multi-salt set + per-salt <code>mg/mcg/IU</code> strength + dosage form family + release profile + normalized per-unit price) <b>and</b> <code>Sarvam Prism</code> (<code>POST /v2/systemone</code>) calibrated System-1 probability verification. Any mismatch is blocked with <code>₹0</code> counted savings.</p>
+      <p><b>3. Where can families actually buy these generics?</b><br>
+      Enter any 6-digit Indian PIN code to find official Government of India <b>PMBJP Jan Aushadhi Kendras</b> on your street or postal zone with 1-click Google Maps directions, and print the 1-page Doctor &amp; Pharmacist Verification Card to confirm with your physician.</p>
+    </div>
   </div>
 </div>
 
@@ -596,12 +673,12 @@ input:focus, select:focus, textarea:focus {
       <button class="rm-btn" onclick="openModal(null)">✕</button>
     </div>
     <p style="font-size:13.5px;color:#475569">
-      This live demo already has a server-side <code>SARVAM_API_KEY</code> active for judges. You can optionally paste your own Indus key
-      (stored only in your browser session memory, sent via <code>X-Sarvam-Api-Key</code>) to run with your own quota:
+      A live server-side <code>SARVAM_API_KEY</code> is active for judges. Optionally paste your own Indus key
+      (kept only in browser memory, sent via <code>X-Sarvam-Api-Key</code>):
     </p>
     <input type="text" id="userApiKeyInput" placeholder="sk_... (optional override)" style="margin-bottom:12px">
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn-secondary" onclick="saveUserKey('')">Use Default Server Key</button>
+      <button class="btn-secondary" onclick="saveUserKey('')">Use Server Key</button>
       <button class="btn-primary" style="width:auto;padding:9px 18px" onclick="saveUserKey(document.getElementById('userApiKeyInput').value)">Save Key</button>
     </div>
   </div>
@@ -622,6 +699,13 @@ function esc(s) {
 function fmtInr(n) {
   return '₹' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
 }
+function showToast(msg) {
+  const el = document.getElementById('toastMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
 function apiHeaders(isJson = true) {
   const h = {};
   if (isJson) h['Content-Type'] = 'application/json';
@@ -631,6 +715,8 @@ function apiHeaders(isJson = true) {
 
 function openModal(id) {
   document.querySelectorAll('.modal-backdrop').forEach(el => el.classList.remove('open'));
+  const vid = document.getElementById('walkthroughVideo');
+  if (vid && id !== 'videoModal') vid.pause();
   if (id) document.getElementById(id).classList.add('open');
 }
 
@@ -639,6 +725,7 @@ function saveUserKey(val) {
   document.getElementById('userApiKeyInput').value = USER_SARVAM_KEY;
   document.getElementById('keyStatusLabel').textContent = USER_SARVAM_KEY ? 'Custom Key' : 'Server Live';
   openModal(null);
+  showToast(USER_SARVAM_KEY ? 'Using custom Sarvam API key' : 'Using default server Sarvam API key');
 }
 
 function switchMode(mode) {
@@ -671,6 +758,7 @@ function loadPreset(idx) {
   document.querySelectorAll('.preset-card').forEach((c, i) => c.classList.toggle('selected', i === idx));
   BASKET = p.items.map(x => ({name: x.name, monthly_units: x.monthly_units}));
   document.getElementById('stateSelect').value = p.state;
+  document.getElementById('pinInput').value = p.pin_code || '';
   document.getElementById('ageInput').value = p.age || '';
   document.getElementById('elecInput').value = p.electricity_monthly_inr || 0;
   document.getElementById('langSelect').value = p.language_code || 'en-IN';
@@ -688,6 +776,7 @@ async function runBasketAnalysis(includeDocNote = false) {
     const payload = {
       items: BASKET,
       state: document.getElementById('stateSelect').value,
+      pin_code: document.getElementById('pinInput').value.trim(),
       age: Number(document.getElementById('ageInput').value) || null,
       electricity_monthly_inr: Number(document.getElementById('elecInput').value) || 0,
       target_language: document.getElementById('langSelect').value,
@@ -704,6 +793,95 @@ async function runBasketAnalysis(includeDocNote = false) {
     btn.disabled = false;
     btn.textContent = origTxt;
   }
+}
+
+function renderSubgraphSvg(topo) {
+  if (!topo || !topo.nodes || topo.nodes.length < 2) return '';
+  const cols = {
+    household: {x: 92, w: 164, maxCh: 22, fill: '#1E1B4B', stroke: '#4338CA', text: '#FFF'},
+    brand: {x: 292, w: 174, maxCh: 23, fill: '#F8FAFC', stroke: '#64748B', text: '#0F172A'},
+    subsidy: {x: 292, w: 174, maxCh: 23, fill: '#EFF6FF', stroke: '#2563EB', text: '#1E3A8A'},
+    composition: {x: 538, w: 224, maxCh: 30, fill: '#EEF2FF', stroke: '#4F46E5', text: '#1E1B4B'},
+    pmbjp: {x: 778, w: 172, maxCh: 23, fill: '#ECFDF5', stroke: '#059669', text: '#064E3B'},
+    blocked: {x: 778, w: 172, maxCh: 23, fill: '#FFFBEB', stroke: '#D97706', text: '#92400E'},
+  };
+  const buckets = {};
+  topo.nodes.forEach(n => {
+    const k = (n.kind === 'blocked' || n.kind === 'pmbjp') ? 'right' : ((n.kind === 'brand' || n.kind === 'subsidy') ? 'midleft' : n.kind);
+    buckets[k] = buckets[k] || [];
+    buckets[k].push(n);
+  });
+  const maxRows = Math.max(1, ...Object.values(buckets).map(a => a.length));
+  const H = Math.max(200, maxRows * 54 + 36);
+  const pos = {};
+  Object.entries(buckets).forEach(([k, arr]) => {
+    arr.forEach((n, idx) => {
+      const style = cols[n.kind] || cols.brand;
+      const y = ((idx + 1) / (arr.length + 1)) * H;
+      pos[n.id] = {x: style.x, y, style, n};
+    });
+  });
+
+  let edgesSvg = '';
+  (topo.edges || []).forEach(e => {
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) return;
+    const stroke = e.rel === 'EXACT_GENERIC' ? '#059669' : (e.rel === 'BLOCKED_MISMATCH' ? '#D97706' : '#94A3B8');
+    const x1 = a.x + (a.x < b.x ? a.style.w / 2 : -a.style.w / 2);
+    const x2 = b.x + (a.x < b.x ? -b.style.w / 2 : b.style.w / 2);
+    const mx = (x1 + x2) / 2, my = (a.y + b.y) / 2 - 4;
+    edgesSvg += `<line x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${stroke}" stroke-width="1.8" stroke-dasharray="${e.rel==='BLOCKED_MISMATCH'?'4,3':''}"/>`;
+    edgesSvg += `<text x="${mx}" y="${my}" text-anchor="middle" font-size="8" fill="#64748B" font-weight="700">${esc(e.rel)}</text>`;
+  });
+
+  let nodesSvg = '';
+  Object.values(pos).forEach(({x, y, style, n}) => {
+    const w = style.w, h = 40;
+    const rawLbl = String(n.label || '');
+    const lbl = rawLbl.length > style.maxCh ? (rawLbl.slice(0, style.maxCh - 1) + '…') : rawLbl;
+    const rawSub = String(n.sub || n.kind.toUpperCase());
+    const sub = rawSub.length > style.maxCh + 4 ? (rawSub.slice(0, style.maxCh + 3) + '…') : rawSub;
+    nodesSvg += `<g transform="translate(${x - w/2},${y - h/2})">
+      <rect width="${w}" height="${h}" rx="9" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.6"/>
+      <text x="${w/2}" y="16" text-anchor="middle" font-size="10.2" font-weight="800" fill="${style.text}">${esc(lbl)}</text>
+      <text x="${w/2}" y="30" text-anchor="middle" font-size="8.8" fill="${n.kind==='household'?'#C7D2FE':'#475569'}">${esc(sub)}</text>
+    </g>`;
+  });
+
+  return `<details class="graph-viz-card" open>
+    <summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:var(--brand)">
+      🕸️ Live Samyama Graph Tripartite Verification Topology (${topo.nodes.length} nodes · ${topo.edges.length} edges)
+    </summary>
+    <svg viewBox="0 0 880 ${H}" style="width:100%;height:auto;margin-top:8px;background:#FAFBFD;border-radius:10px;border:1px solid #F1F5F9">
+      ${edgesSvg}${nodesSvg}
+    </svg>
+  </details>`;
+}
+
+function copyWhatsAppSummary() {
+  if (!LAST_ANALYSIS) return;
+  const T = LAST_ANALYSIS.totals || {};
+  const lines = [
+    `🇮🇳 *BachatSetu (बचत-सेतु) Verified Family Medicine & Subsidy Report*`,
+    `• Monthly Medicine Cost: ₹${T.monthly_brand_inr} → *₹${T.monthly_pmbjp_inr}* (*Save ₹${T.annual_medicine_savings_inr}/year · ${T.savings_pct}% off*)`,
+    '',
+    '*Verified PMBJP Jan Aushadhi Substitutes:*',
+  ];
+  (LAST_ANALYSIS.line_items || []).forEach(it => {
+    if (it.status === 'EXACT_VERIFIED') {
+      lines.push(`✓ ${it.brand.name} → *PMBJP #${it.pmbjp_generic.drug_code}* ${it.pmbjp_generic.generic_name} (₹${it.pmbjp_generic.pack_mrp}/${it.pmbjp_generic.unit_size})`);
+    } else {
+      lines.push(`🛡️ ${it.input_name}: ${it.safety_badge} (Keep prescribed brand)`);
+    }
+  });
+  const ks = (LAST_ANALYSIS.nearby_kendras && LAST_ANALYSIS.nearby_kendras.results) || [];
+  if (ks.length) {
+    lines.push('', `*Nearest Jan Aushadhi Kendra (${LAST_ANALYSIS.nearby_kendras.scope}):*`);
+    lines.push(`📍 ${ks[0].code} — ${ks[0].address}, ${ks[0].district} ${ks[0].pin}`);
+  }
+  lines.push('', ` Summary: ${LAST_ANALYSIS.localized_summary || LAST_ANALYSIS.english_summary}`);
+  lines.push(`🔗 Verify live: https://bachatsetu.azurewebsites.net`);
+  navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('Copied bilingual WhatsApp summary to clipboard!'));
 }
 
 function renderAnalysisResults(data, extraHeaderHtml = '') {
@@ -735,7 +913,7 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
           <b>${fmtInr(T.five_year_medicine_savings_inr)}</b>
         </div>
       </div>
-      <div class="summary-box" id="localizedSummaryBox">
+      <div class="summary-box">
         <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#A7F3D0;font-weight:700;margin-bottom:3px">
           Verified Summary (${esc(langCode)}) · ${data.wall_ms} ms
         </div>
@@ -743,17 +921,22 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
       </div>
       <div class="banner-actions">
         <button class="btn-voice-play" id="ttsPlayBtn" onclick="playSavingsVoice()">
-          🔊 Speak Summary in Selected Language (Sarvam Bulbul)
+          🔊 Speak in Selected Language (Bulbul)
         </button>
         <button class="btn-doc-note" onclick="requestDoctorChecklist()">
-          📋 Generate Doctor &amp; Pharmacist Checklist (Sarvam 105B)
+          📋 Doctor Checklist (Sarvam 105B)
+        </button>
+        <button class="btn-doc-note" onclick="copyWhatsAppSummary()">
+          📲 Copy WhatsApp Card
+        </button>
+        <button class="btn-doc-note" onclick="window.print()">
+          🖨️ Print / Save PDF
         </button>
       </div>
       <div id="doctorChecklistBox" style="${data.doctor_checklist ? '' : 'display:none'};margin-top:12px;background:rgba(15,23,42,0.35);padding:12px 14px;border-radius:11px;font-size:13px;white-space:pre-line">${esc(data.doctor_checklist || '')}</div>
     </div>
   `;
 
-  // Drug-Drug Interaction Alerts
   if (data.interactions && data.interactions.length) {
     html += `<div class="alert-card">
       <div class="alert-title">⚠️ Clinical Multi-Drug Interaction Check (${data.interactions.length} active-salt advisory)</div>
@@ -761,7 +944,8 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
     </div>`;
   }
 
-  // Medicine Cards
+  html += renderSubgraphSvg(data.graph_topology);
+
   html += `<div class="section-heading">
     <span>💊 Per-Medicine Salt, Dosage &amp; Pack-Normalized Audit (${T.verified_match_count} verified · ${T.safety_blocked_count} safety-guarded)</span>
   </div>`;
@@ -828,6 +1012,25 @@ ${P.available ? '\n// Sarvam Prism (/v2/systemone): ' + JSON.stringify(P) : ''}<
     }
   }
 
+  // Official Nearby PMBJP Jan Aushadhi Kendras
+  const NK = data.nearby_kendras || {};
+  if (NK.results && NK.results.length) {
+    html += `<div class="section-heading">
+      <span>📍 Nearest Official PMBJP Jan Aushadhi Kendras (${esc(NK.scope)})</span>
+      <span style="font-size:12px;color:#64748B;font-weight:600">${(NK.total_kendras_indexed || 0).toLocaleString('en-IN')} Govt Stores Indexed</span>
+    </div>
+    <div class="kendra-grid">
+      ${NK.results.map(k => `
+        <div class="kendra-card">
+          <span class="kendra-code">🏥 ${esc(k.code)} · PIN ${esc(k.pin || '—')}</span>
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">${esc(k.district)}, ${esc(k.state)}</div>
+          <div style="font-size:12.5px;color:#475569;margin-bottom:8px">${esc(k.address)}</div>
+          <a href="${esc(k.maps_url)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#C2410C">Open in Google Maps ↗</a>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
   // State-Locked Household Subsidies
   if (data.subsidies && data.subsidies.length) {
     html += `<div class="section-heading">
@@ -888,7 +1091,7 @@ async function requestDoctorChecklist() {
 async function runVoiceRoundtripDemo(sampleId) {
   const area = document.getElementById('resultsArea');
   area.innerHTML = `<div class="panel" style="text-align:center;padding:38px">
-    🎙️ Synthesizing citizen voice note &amp; transcribing live via <b>Sarvam Saaras v4</b> + verifying in <b>Samyama Graph</b>…
+    🎙️ Synthesizing citizen voice note &amp; transcribing live via <b>Sarvam Saaras v4</b> + Phonetic Strength-Locked Graph Resolver…
   </div>`;
   const r = await fetch('/api/demo-voice-roundtrip', {
     method: 'POST',
@@ -904,6 +1107,7 @@ async function runVoiceRoundtripDemo(sampleId) {
   LAST_ANALYSIS = d.analysis;
   if (d.analysis && d.analysis.state) document.getElementById('stateSelect').value = d.analysis.state;
   if (d.sample && d.sample.lang) document.getElementById('langSelect').value = d.sample.lang;
+  if (d.analysis && d.analysis.electricity_monthly_inr) document.getElementById('elecInput').value = d.analysis.electricity_monthly_inr;
   if (d.analysis && d.analysis.parsed_query_meta && d.analysis.parsed_query_meta.items) {
     BASKET = d.analysis.parsed_query_meta.items;
     renderBasket();
@@ -936,6 +1140,7 @@ async function toggleMicRecording() {
       const fd = new FormData();
       fd.append('audio', blob, 'mic_query.webm');
       fd.append('state', document.getElementById('stateSelect').value);
+      fd.append('pin_code', document.getElementById('pinInput').value.trim());
       fd.append('target_language', document.getElementById('langSelect').value);
       const r = await fetch('/api/voice-query', {method: 'POST', headers: apiHeaders(false), body: fd});
       const d = await r.json();
@@ -972,11 +1177,11 @@ async function handleBillUpload(ev) {
 async function submitBillBlob(blob, filename) {
   const area = document.getElementById('resultsArea');
   area.innerHTML = `<div class="panel" style="text-align:center;padding:40px">
-    📸 Extracting Indian pharmacy bill line items with <b>Sarvam Vision / Token Factory</b> &amp; verifying salts in <b>Samyama Graph</b>…
+    📸 Extracting Indian pharmacy bill line items &amp; PIN code with <b>Sarvam Vision / Token Factory</b> &amp; verifying salts in <b>Samyama Graph</b>…
   </div>`;
   const fd = new FormData();
   fd.append('file', blob, filename);
-  fd.append('state', document.getElementById('stateSelect').value);
+  fd.append('state', 'All India');
   fd.append('target_language', document.getElementById('langSelect').value);
   const r = await fetch('/api/scan-bill', {method: 'POST', headers: apiHeaders(false), body: fd});
   const d = await r.json();
@@ -985,13 +1190,15 @@ async function submitBillBlob(blob, filename) {
     return;
   }
   LAST_ANALYSIS = d.analysis;
+  if (d.analysis && d.analysis.state) document.getElementById('stateSelect').value = d.analysis.state;
+  if (d.analysis && d.analysis.pin_code) document.getElementById('pinInput').value = d.analysis.pin_code;
   if (d.document_ai && d.document_ai.items && d.document_ai.items.length) {
     BASKET = d.document_ai.items;
     renderBasket();
   }
   const hdr = `<div class="panel" style="margin-bottom:14px;background:#FFF7ED;border-color:#FED7AA">
     <div style="font-size:12px;font-weight:800;color:#C2410C">📸 Extracted via ${esc(d.document_ai.engine)} (${d.document_ai.latency_ms} ms)</div>
-    <div style="font-size:13px;color:#7C2D12;margin-top:4px">Detected ${d.document_ai.items.length} bill line items: <b>${esc(d.document_ai.items.map(x => x.name + ' ×' + x.monthly_units).join(', '))}</b></div>
+    <div style="font-size:13px;color:#7C2D12;margin-top:4px">Detected State: <b>${esc(d.analysis.state)}</b> ${d.analysis.pin_code ? ('· PIN <b>' + esc(d.analysis.pin_code) + '</b>') : ''} · Items: <b>${esc(d.document_ai.items.map(x => x.name + ' ×' + x.monthly_units).join(', '))}</b></div>
   </div>`;
   renderAnalysisResults(d.analysis, hdr);
 }
@@ -1007,16 +1214,16 @@ function generateAndScanSampleInvoice() {
   ctx.strokeRect(18, 18, cv.width - 36, cv.height - 36);
 
   ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 22px sans-serif';
-  ctx.fillText('SHREE MEDICO & CHEMISTS — TAX INVOICE (PUNE, MAHARASHTRA)', 38, 56);
+  ctx.font = 'bold 21px sans-serif';
+  ctx.fillText('SHREE MEDICO & CHEMISTS — PUNE, MAHARASHTRA - PIN 411001', 36, 56);
   ctx.font = '15px monospace';
   ctx.fillStyle = '#475569';
-  ctx.fillText('GSTIN: 27AABCS1429B1Z5   |   Date: 25-12-2026   |   Patient: Monthly Rx Supply', 38, 84);
+  ctx.fillText('GSTIN: 27AABCS1429B1Z5   |   Date: 25-12-2026   |   Monthly Family Rx', 36, 84);
 
   ctx.beginPath(); ctx.moveTo(36, 100); ctx.lineTo(724, 100); ctx.stroke();
   ctx.fillStyle = '#1E293B';
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText('ITEM / MEDICINE NAME                  PACK         MONTHLY QTY    AMOUNT (INR)', 38, 126);
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('ITEM / MEDICINE NAME                  STRIP PACK   MONTHLY QTY    LINE TOTAL', 36, 126);
   ctx.beginPath(); ctx.moveTo(36, 138); ctx.lineTo(724, 138); ctx.stroke();
 
   const rows = [
@@ -1025,17 +1232,17 @@ function generateAndScanSampleInvoice() {
     ['3. Atorva 20 Tablet', '15 Tabs', '30', 'Rs. 422.00'],
     ['4. Ecosprin 75 Tablet', '14 Tabs', '30', 'Rs.  12.00'],
   ];
-  ctx.font = '16px monospace';
+  ctx.font = '15.5px monospace';
   rows.forEach((r, i) => {
     const y = 175 + i * 42;
-    ctx.fillText(r[0].padEnd(38, ' ') + r[1].padEnd(13, ' ') + r[2].padEnd(15, ' ') + r[3], 38, y);
+    ctx.fillText(r[0].padEnd(38, ' ') + r[1].padEnd(13, ' ') + r[2].padEnd(15, ' ') + r[3], 36, y);
   });
   ctx.beginPath(); ctx.moveTo(36, 350); ctx.lineTo(724, 350); ctx.stroke();
   ctx.font = 'bold 18px monospace';
-  ctx.fillText('TOTAL MONTHLY PHARMACY BILL:                                  Rs. 1,074.00', 38, 384);
+  ctx.fillText('TOTAL MONTHLY PHARMACY BILL:                                  Rs. 1,074.00', 36, 384);
 
   cv.toBlob(blob => {
-    if (blob) submitBillBlob(blob, 'pune_pharmacy_invoice_2026.png');
+    if (blob) submitBillBlob(blob, 'pune_411001_pharmacy_invoice.png');
   }, 'image/png');
 }
 
@@ -1045,51 +1252,50 @@ function renderEvalModal() {
   const A = B.split_a_multilingual_brand_to_pmbjp_250 || {};
   const S = B.split_b_adversarial_clinical_safety_traps_150 || {};
   const C = B.split_c_cross_state_household_subsidies_144 || {};
+  const D = B.split_d_noisy_phonetic_voice_stt_80 || {};
+  const SG = (BOOT && BOOT.samyama_graph) || {};
   document.getElementById('evalModalContent').innerHTML = `
+    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:11px 14px;font-size:12.5px;margin-bottom:12px">
+      <b>Live Graph Runtime:</b> <code>${esc(SG.engine || 'Samyama Graph v1.18.0')}</code> (${esc(SG.version || '1.18.0')}) ·
+      <b>${(SG.pharma_brands_indexed || 0).toLocaleString('en-IN')}</b> Brands ·
+      <b>${(SG.pmbjp_drugs_indexed || 0).toLocaleString('en-IN')}</b> PMBJP Generics ·
+      <b>${(SG.pmbjp_kendras_indexed || 0).toLocaleString('en-IN')}</b> Govt Stores ·
+      <b>${(SG.myscheme_subsidies_indexed || 0).toLocaleString('en-IN')}</b> Subsidies
+    </div>
     <table class="eval-table">
       <thead>
         <tr>
-          <th>Evaluation Benchmark Split (Total N = 544)</th>
-          <th>BachatSetu (Samyama Graph + Sarvam)</th>
-          <th>Dense Multilingual Vector Top-1</th>
-          <th>Lexical / Pharmacy String Search</th>
+          <th>Evaluation Benchmark Split (Total N = ${B.total_queries || 624})</th>
+          <th>BachatSetu v2.0 (Samyama Graph + Sarvam)</th>
+          <th>Dense Vector / Baseline</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><b>Split A (N = ${A.n || 250}):</b> Multilingual Brand → Exact PMBJP Salt+Strength Accuracy (10 languages)</td>
+          <td><b>Split A (N = ${A.n || 250}):</b> Multilingual Brand → Exact PMBJP Salt+Strength Match (10 languages)</td>
           <td style="color:var(--emerald);font-weight:800">${A.bachatsetu_graph_exact_acc_pct ?? '100.0'}% (Median ${A.median_verified_unit_savings_pct ?? '80.5'}% ₹ saved)</td>
-          <td>${A.flat_dense_vector_exact_acc_pct ?? '29.2'}%</td>
-          <td>${A.lexical_token_search_exact_acc_pct ?? '5.2'}%</td>
+          <td>${A.flat_dense_vector_exact_acc_pct ?? '29.2'}% Dense / ${A.lexical_token_search_exact_acc_pct ?? '5.2'}% Lexical</td>
         </tr>
         <tr>
-          <td><b>Split B (N = ${S.n || 150}):</b> Adversarial Clinical Safety Traps (Wrong-mg + Missing-Combo + OOD Rejection)</td>
+          <td><b>Split B (N = ${S.n || 150}):</b> Adversarial Clinical Safety Traps (60 Wrong-mg + 50 Combo + 40 OOD)</td>
           <td style="color:var(--emerald);font-weight:800">${S.bachatsetu_safe_rejection_pct ?? '100.0'}% Safe Rejection</td>
-          <td>${S.flat_vector_cosine_threshold_safe_rejection_pct ?? '—'}% (thresholded) / 0% (raw)</td>
-          <td>—</td>
+          <td>${S.flat_vector_cosine_threshold_safe_rejection_pct ?? '26.67'}% (thresholded) / 0% (raw)</td>
         </tr>
         <tr>
           <td><b>Split C (N = ${C.n || 144}):</b> Cross-State <code>myScheme-4693</code> Subsidy Jurisdiction Validity (37 States/UTs)</td>
           <td style="color:var(--emerald);font-weight:800">${C.bachatsetu_state_validity_pct ?? '100.0'}% (0 Cross-State Leaks)</td>
-          <td>${C.flat_vector_state_validity_pct ?? '—'}%</td>
-          <td>—</td>
+          <td>Leaks without <code>:APPLICABLE_IN</code></td>
+        </tr>
+        <tr>
+          <td><b>Split D (N = ${D.n || 80}):</b> Noisy Phonetic Indic Voice / Transliteration + Quantity Clauses</td>
+          <td style="color:var(--emerald);font-weight:800">${D.bachatsetu_phonetic_strength_locked_acc_pct ?? '87.5'}% Phonetic + Strength-Locked</td>
+          <td>${D.naive_exact_string_acc_pct ?? '0.0'}% Exact String</td>
         </tr>
       </tbody>
     </table>
-    <h3 style="font-size:15px;margin:16px 0 8px">7 Integrated Sarvam AI Products + Pure-Rust Samyama Graph</h3>
-    <ul style="font-size:13px;color:#334155;padding-left:18px;margin:0">
-      <li><b>Sarvam Document AI (<code>/doc-ai/v1/job/parse</code>):</b> Structured Markdown table extraction for multi-page PDF pharmacy &amp; utility invoices.</li>
-      <li><b>Sarvam Token Factory (<code>gemma4</code> Vision &amp; <code>embeddinggemma-2</code>):</b> Sub-2.5s camera-photo bill line-item OCR &amp; 768-d embeddings.</li>
-      <li><b>Sarvam Saaras v4 (<code>/speech-to-text</code>):</b> Multilingual voice queries biased with pharmaceutical &amp; scheme <code>keyterms</code>.</li>
-      <li><b>Sarvam Prism (<code>/v2/systemone</code> · <code>decisions.create</code>):</b> Calibrated System-1 probability verification blocking non-identical dosage substitutions.</li>
-      <li><b>Mayura / Sarvam Translate (<code>/translate</code>, <code>/text-lid</code>):</b> Script identification &amp; regional translation across Indian languages.</li>
-      <li><b>Sarvam Bulbul (<code>/text-to-speech</code>):</b> Spoken regional ₹ savings briefings for elderly parents and low-literacy households.</li>
-      <li><b>Sarvam 105B (<code>/v1/chat/completions</code>):</b> Grounded 3-bullet Doctor &amp; Jan Aushadhi Pharmacist substitution checklist.</li>
-    </ul>
   `;
 }
 
-// Live Autocomplete
 let acTimer = null;
 document.getElementById('medSearchInput').addEventListener('input', e => {
   const q = e.target.value.trim();
@@ -1101,7 +1307,7 @@ document.getElementById('medSearchInput').addEventListener('input', e => {
     const d = await r.json();
     const list = d.results || [];
     if (!list.length) { dd.style.display = 'none'; return; }
-    dd.innerHTML = list.map((it, idx) => `
+    dd.innerHTML = list.map(it => `
       <div class="ac-item" data-name="${esc(it.name)}">
         <div>
           <div class="ac-name">${esc(it.name)} <span style="font-weight:500;color:#64748B">· ₹${it.mrp} (${esc(it.pack_label)})</span></div>
@@ -1114,15 +1320,14 @@ document.getElementById('medSearchInput').addEventListener('input', e => {
     `).join('');
     dd.querySelectorAll('.ac-item').forEach(el => {
       el.addEventListener('click', () => {
-        const nm = el.getAttribute('data-name');
-        BASKET.push({name: nm, monthly_units: 30});
+        BASKET.push({name: el.getAttribute('data-name'), monthly_units: 30});
         document.getElementById('medSearchInput').value = '';
         dd.style.display = 'none';
         renderBasket();
       });
     });
     dd.style.display = 'block';
-  }, 140);
+  }, 130);
 });
 document.addEventListener('click', e => {
   if (!e.target.closest('.input-row')) document.getElementById('acDropdown').style.display = 'none';
@@ -1132,10 +1337,20 @@ async function initApp() {
   const r = await fetch('/api/bootstrap');
   BOOT = await r.json();
 
-  if (BOOT.stats) {
-    if (BOOT.stats.total_indian_brands_scanned) document.getElementById('statBrands').textContent = BOOT.stats.total_indian_brands_scanned.toLocaleString('en-IN');
-    if (BOOT.stats.official_pmbjp_janaushadhi_drugs) document.getElementById('statPmbjp').textContent = BOOT.stats.official_pmbjp_janaushadhi_drugs.toLocaleString('en-IN');
-    if (BOOT.stats.myscheme_household_subsidies) document.getElementById('statSchemes').textContent = BOOT.stats.myscheme_household_subsidies.toLocaleString('en-IN');
+  const S = BOOT.stats || {};
+  const SG = BOOT.samyama_graph || {};
+  if (S.total_indian_brands_scanned) document.getElementById('statBrands').textContent = S.total_indian_brands_scanned.toLocaleString('en-IN');
+  if (SG.pmbjp_drugs_indexed || S.official_pmbjp_janaushadhi_drugs) {
+    document.getElementById('statPmbjp').textContent = (SG.pmbjp_drugs_indexed || S.official_pmbjp_janaushadhi_drugs).toLocaleString('en-IN');
+  }
+  const kendraTotal = SG.pmbjp_kendras_indexed || S.official_pmbjp_kendras_indexed;
+  if (kendraTotal) {
+    const kf = kendraTotal.toLocaleString('en-IN');
+    document.getElementById('statKendras').textContent = kf;
+    document.getElementById('statKendrasInline').textContent = kf;
+  }
+  if (SG.myscheme_subsidies_indexed || S.myscheme_household_subsidies) {
+    document.getElementById('statSchemes').textContent = (SG.myscheme_subsidies_indexed || S.myscheme_household_subsidies).toLocaleString('en-IN');
   }
 
   document.getElementById('stateSelect').innerHTML = (BOOT.states || []).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');

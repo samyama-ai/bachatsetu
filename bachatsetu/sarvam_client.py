@@ -487,6 +487,7 @@ class SarvamGateway:
                 "raw_markdown": md_res["markdown"][:2500],
                 "items": structured.get("items", []),
                 "state_hint": structured.get("state_hint", ""),
+                "pin_code": structured.get("pin_code", ""),
                 "electricity_monthly_inr": structured.get("electricity_monthly_inr", 0),
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                 "cached": False,
@@ -499,8 +500,9 @@ class SarvamGateway:
         prompt = (
             "You are reading an Indian pharmacy bill, doctor prescription, medicine strip photo, or utility bill. "
             "Return ONLY valid JSON with keys: "
-            '{"items": [{"name": "<exact brand or salt name with strength>", "monthly_units": <integer tablets/units, default 30>, "billed_mrp": <number or 0>}], '
-            '"state_hint": "<Indian state if visible else empty>", "electricity_monthly_inr": <number if utility bill else 0>}. '
+            '{"items": [{"name": "<exact brand or salt name with strength>", "monthly_units": <integer tablets/units, default 30>, "billed_line_total_inr": <total line amount in INR or 0>}], '
+            '"state_hint": "<Indian state if visible else empty>", "pin_code": "<6-digit Indian PIN code if visible else empty>", '
+            '"electricity_monthly_inr": <number if utility bill else 0>}. '
             "Do not invent items not visible in the image."
         )
         try:
@@ -533,6 +535,7 @@ class SarvamGateway:
                 "raw_markdown": txt[:1500],
                 "items": parsed.get("items", []),
                 "state_hint": parsed.get("state_hint", ""),
+                "pin_code": parsed.get("pin_code", ""),
                 "electricity_monthly_inr": parsed.get("electricity_monthly_inr", 0),
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                 "cached": False,
@@ -632,10 +635,10 @@ class SarvamGateway:
         if not key:
             return {"items": []}
         prompt = (
-            "Extract all medicine line items and utility amounts from this parsed Indian bill Markdown. "
+            "Extract all medicine line items, PIN code, state, and utility amounts from this parsed Indian bill Markdown. "
             "Reply ONLY with valid JSON: "
-            '{"items":[{"name":"<medicine name + strength>","monthly_units":30,"billed_mrp":0}],'
-            '"state_hint":"","electricity_monthly_inr":0}\n\n'
+            '{"items":[{"name":"<medicine name + strength>","monthly_units":30,"billed_line_total_inr":0}],'
+            '"state_hint":"","pin_code":"","electricity_monthly_inr":0}\n\n'
             f"BILL MARKDOWN:\n{markdown_text[:3500]}"
         )
         try:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""FastAPI Interactive Server for BachatSetu (बचत-सेतु) — Multilingual Indian Medicine Bill
-& Household Subsidy Savings Engine.
+"""FastAPI Interactive Server for BachatSetu v2.0 (बचत-सेतु) — Multilingual Indian Medicine Bill,
+Official 14,000+ PMBJP Kendra Store Locator & Household Subsidy Savings Engine.
 
 Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using:
   - Sarvam Document AI (`Sarvam Vision`, `/doc-ai/v1/job/parse`)
@@ -16,6 +16,7 @@ Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using:
 from __future__ import annotations
 
 import base64
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
@@ -24,15 +25,24 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from bachatsetu.graph_engine import BachatSetuGraphEngine, INDIAN_STATES_AND_UTS
+from bachatsetu.graph_engine import (
+    INDIAN_STATES_AND_UTS,
+    BachatSetuGraphEngine,
+    normalize_state_name,
+)
 from bachatsetu.sample_bills import SAMPLE_BILLS, SAMPLE_VOICE_QUERIES
 from bachatsetu.sarvam_client import SUPPORTED_LANGUAGES
 from bachatsetu.ui_template import UI_HTML
 
-from collections import defaultdict, deque
+ROOT_DIR = Path(__file__).resolve().parent
+DEMO_VIDEO_PATH = ROOT_DIR / "extra" / "bachatsetu-walkthrough.mp4"
+DEMO_GIF_PATH = ROOT_DIR / "extra" / "bachatsetu-preview.gif"
+DECK_PDF_PATH = ROOT_DIR / "extra" / "BachatSetu_Sarvam_Hackathon_Deck.pdf"
+
+engine = BachatSetuGraphEngine()
 
 
 @asynccontextmanager
@@ -48,14 +58,13 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) — Multilingual Medicine & Household Savings Engine (Sarvam AI + Samyama Graph)",
-    version="1.0.0",
+    title="BachatSetu (बचत-सेतु) v2.0 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
+    version="2.0.0",
     lifespan=_lifespan,
 )
-engine = BachatSetuGraphEngine()
 
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
-_RATE_LIMIT_PER_MIN = int(os.environ.get("BACHATSETU_RATE_LIMIT_PER_MIN", "60"))
+_RATE_LIMIT_PER_MIN = int(os.environ.get("BACHATSETU_RATE_LIMIT_PER_MIN", "75"))
 
 
 def _client_ip(request: Request) -> str:
@@ -74,7 +83,7 @@ def _check_rate_limit(client_ip: str) -> None:
     while dq and (now - dq[0]) > 60.0:
         dq.popleft()
     if len(dq) >= _RATE_LIMIT_PER_MIN:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded (max 60 requests/min per IP).")
+        raise HTTPException(status_code=429, detail="Rate limit exceeded (max 75 requests/min per IP).")
     dq.append(now)
 
 
@@ -87,12 +96,14 @@ class MedicineLineInput(BaseModel):
     name: str
     monthly_units: float = 30.0
     billed_mrp: float = 0.0
+    billed_line_total_inr: float = 0.0
 
 
 class AnalyzeBasketRequest(BaseModel):
     items: list[MedicineLineInput] = Field(default_factory=list)
     freeform_query: str = ""
     state: str = "All India"
+    pin_code: str = ""
     age: int | None = None
     gender: str = "all"
     electricity_monthly_inr: float = 0.0
@@ -111,9 +122,34 @@ class DemoVoiceRoundtripRequest(BaseModel):
     target_language: str | None = None
 
 
+class CypherReadRequest(BaseModel):
+    query: str
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     return HTMLResponse(content=UI_HTML)
+
+
+@app.get("/demo.mp4")
+def serve_demo_video():
+    if not DEMO_VIDEO_PATH.exists():
+        raise HTTPException(status_code=404, detail="Walkthrough video not yet generated.")
+    return FileResponse(DEMO_VIDEO_PATH, media_type="video/mp4")
+
+
+@app.get("/preview.gif")
+def serve_preview_gif():
+    if not DEMO_GIF_PATH.exists():
+        raise HTTPException(status_code=404, detail="Preview GIF not yet generated.")
+    return FileResponse(DEMO_GIF_PATH, media_type="image/gif")
+
+
+@app.get("/deck.pdf")
+def serve_deck_pdf():
+    if not DECK_PDF_PATH.exists():
+        raise HTTPException(status_code=404, detail="Presentation deck PDF not yet generated.")
+    return FileResponse(DECK_PDF_PATH, media_type="application/pdf")
 
 
 @app.get("/healthz")
@@ -122,9 +158,13 @@ def healthz() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "bachatsetu",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "samyama_graph": st,
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
+        "assets": {
+            "demo_mp4": DEMO_VIDEO_PATH.exists(),
+            "deck_pdf": DECK_PDF_PATH.exists(),
+        },
     }
 
 
@@ -133,9 +173,7 @@ def api_bootstrap() -> dict[str, Any]:
     engine.ensure_loaded()
     return {
         "states": INDIAN_STATES_AND_UTS,
-        "languages": [
-            {"code": code, **meta} for code, meta in SUPPORTED_LANGUAGES.items()
-        ],
+        "languages": [{"code": code, **meta} for code, meta in SUPPORTED_LANGUAGES.items()],
         "sample_bills": SAMPLE_BILLS,
         "sample_voice_queries": SAMPLE_VOICE_QUERIES,
         "stats": engine.stats,
@@ -150,6 +188,22 @@ def api_autocomplete(q: str = "", limit: int = 10) -> dict[str, Any]:
     return {"query": q, "results": engine.autocomplete_medicines(q, limit=max(1, min(20, limit)))}
 
 
+@app.get("/api/kendras")
+def api_kendras(pin: str = "", state: str = "All India", q: str = "", limit: int = 6) -> dict[str, Any]:
+    return engine.search_nearby_kendras(
+        pin_code=pin,
+        state=state,
+        district_or_query=q,
+        limit=max(1, min(20, limit)),
+    )
+
+
+@app.post("/api/cypher")
+def api_cypher(req: CypherReadRequest, request: Request) -> dict[str, Any]:
+    _check_rate_limit(_client_ip(request))
+    return engine.run_readonly_cypher(req.query)
+
+
 @app.post("/api/analyze")
 def api_analyze(req: AnalyzeBasketRequest, request: Request) -> dict[str, Any]:
     _check_rate_limit(_client_ip(request))
@@ -159,6 +213,7 @@ def api_analyze(req: AnalyzeBasketRequest, request: Request) -> dict[str, Any]:
         items=items_dicts,
         freeform_query=req.freeform_query,
         state=req.state,
+        pin_code=req.pin_code,
         age=req.age,
         gender=req.gender,
         electricity_monthly_inr=req.electricity_monthly_inr,
@@ -181,8 +236,6 @@ def api_speak(req: SpeakRequest, request: Request) -> JSONResponse:
         language_code=req.language_code,
         api_key_override=user_key,
     )
-    if not res.get("ok"):
-        return JSONResponse(status_code=200, content=res)
     return JSONResponse(status_code=200, content=res)
 
 
@@ -191,6 +244,7 @@ async def api_voice_query(
     request: Request,
     audio: UploadFile = File(...),
     state: str = Form("All India"),
+    pin_code: str = Form(""),
     target_language: str = Form("hi-IN"),
 ) -> dict[str, Any]:
     _check_rate_limit(_client_ip(request))
@@ -216,22 +270,17 @@ async def api_voice_query(
     analysis = engine.analyze_basket(
         freeform_query=stt["transcript"],
         state=state,
+        pin_code=pin_code,
         target_language=eff_lang,
         use_prism=True,
         include_doctor_note=True,
         api_key_override=user_key,
     )
-    return {
-        "ok": True,
-        "stt": stt,
-        "analysis": analysis,
-    }
+    return {"ok": True, "stt": stt, "analysis": analysis}
 
 
 @app.post("/api/demo-voice-roundtrip")
 def api_demo_voice_roundtrip(req: DemoVoiceRoundtripRequest, request: Request) -> dict[str, Any]:
-    """Synthesize a regional citizen voice note with Bulbul v4, transcribe it live with Saaras v4,
-    and run full Samyama Graph + Sarvam Prism savings analysis!"""
     _check_rate_limit(_client_ip(request))
     user_key = _extract_user_sarvam_key(request)
     sample = next((v for v in SAMPLE_VOICE_QUERIES if v["id"] == req.sample_voice_id), None)
@@ -279,9 +328,9 @@ async def api_scan_bill(
     request: Request,
     file: UploadFile = File(...),
     state: str = Form("All India"),
+    pin_code: str = Form(""),
     target_language: str = Form("en-IN"),
 ) -> dict[str, Any]:
-    """Scan an uploaded pharmacy bill image (Token Factory Vision) or PDF invoice (Sarvam Document AI)."""
     _check_rate_limit(_client_ip(request))
     user_key = _extract_user_sarvam_key(request)
     raw_bytes = await file.read()
@@ -300,24 +349,24 @@ async def api_scan_bill(
     if not doc_res.get("ok"):
         return {"ok": False, "document_ai": doc_res, "error": doc_res.get("error") or "Failed to extract bill."}
 
-    eff_state = state
-    if eff_state == "All India" and doc_res.get("state_hint") in INDIAN_STATES_AND_UTS:
-        eff_state = doc_res["state_hint"]
+    eff_state = normalize_state_name(state)
+    hint_state = normalize_state_name(doc_res.get("state_hint"))
+    if eff_state == "All India" and hint_state != "All India":
+        eff_state = hint_state
+
+    eff_pin = pin_code or str(doc_res.get("pin_code") or "").strip()
 
     analysis = engine.analyze_basket(
         items=doc_res.get("items", []),
         state=eff_state,
+        pin_code=eff_pin,
         electricity_monthly_inr=float(doc_res.get("electricity_monthly_inr") or 0.0),
         target_language=target_language,
         use_prism=True,
         include_doctor_note=True,
         api_key_override=user_key,
     )
-    return {
-        "ok": True,
-        "document_ai": doc_res,
-        "analysis": analysis,
-    }
+    return {"ok": True, "document_ai": doc_res, "analysis": analysis}
 
 
 @app.get("/api/eval")
