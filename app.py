@@ -72,8 +72,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.2 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
-    version="2.2.0",
+    title="BachatSetu (बचत-सेतु) v2.3 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
+    version="2.3.0",
     lifespan=_lifespan,
 )
 
@@ -172,7 +172,7 @@ def healthz() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "bachatsetu",
-        "version": "2.2.0",
+        "version": "2.3.0",
         "samyama_graph": st,
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
         "assets": {
@@ -390,3 +390,150 @@ def api_eval() -> dict[str, Any]:
         "samyama_graph": engine.samyama_status(),
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
     }
+
+
+@app.post("/api/dictate-prescription")
+async def api_dictate_prescription(
+    request: Request,
+    audio: UploadFile = File(...),
+    state: str = Form("All India"),
+    pin_code: str = Form(""),
+    language_code: str = Form("en-IN"),
+    target_language: str = Form("hi-IN"),
+) -> dict[str, Any]:
+    """Self-correction-aware spoken prescription extraction via `Sarvam Dictate` (`/v2/dictate`)."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio upload.")
+    if len(audio_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio exceeds 8 MB limit.")
+
+    dic = engine.sarvam.dictate_prescription(
+        audio_bytes=audio_bytes,
+        filename=audio.filename or "rx_dictate.webm",
+        content_type=audio.content_type or "audio/webm",
+        language_code=language_code,
+        api_key_override=user_key,
+    )
+    if not dic.get("ok"):
+        return {"ok": False, "dictate": dic, "error": dic.get("error") or "Sarvam Dictate failed."}
+
+    st_obj = dic.get("structured") or {}
+    eff_state = normalize_state_name(st_obj.get("state") or state)
+    eff_pin = str(st_obj.get("pin_code") or pin_code or "").strip()
+    eff_elec = float(st_obj.get("electricity_monthly_inr") or 0.0)
+    struct_items = st_obj.get("items") or []
+
+    analysis = engine.analyze_basket(
+        items=struct_items if struct_items else None,
+        freeform_query="" if struct_items else dic.get("clean_text", ""),
+        state=eff_state,
+        pin_code=eff_pin,
+        electricity_monthly_inr=eff_elec,
+        target_language=target_language,
+        use_prism=True,
+        include_doctor_note=True,
+        api_key_override=user_key,
+    )
+    return {"ok": True, "dictate": dic, "analysis": analysis}
+
+
+@app.post("/api/demo-dictate-self-correction")
+def api_demo_dictate_self_correction(request: Request, target_language: str = "hi-IN") -> dict[str, Any]:
+    """One-click live `Bulbul -> Sarvam Dictate` demo proving retracted spoken dosages ('Telma 20, no sorry, Telma 40') are safely dropped."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    disfluent_prompt = (
+        "Hello doctor prescription note. Um first write Telma 20, no sorry, Telma 40 thirty tablets every month, "
+        "and Glycomet GP 2 thirty tablets, for my father in Delhi PIN code 110001."
+    )
+    tts = engine.sarvam.synthesize_speech_bulbul(disfluent_prompt, language_code="en-IN", api_key_override=user_key)
+    if not tts.get("ok") or not tts.get("audio_base64"):
+        return {"ok": False, "error": tts.get("error") or "Could not synthesize demo dictation audio."}
+
+    mp3_bytes = base64.b64decode(tts["audio_base64"])
+    dic = engine.sarvam.dictate_prescription(
+        audio_bytes=mp3_bytes,
+        filename="disfluent_rx_demo.mp3",
+        content_type="audio/mpeg",
+        language_code="en-IN",
+        api_key_override=user_key,
+    )
+    if not dic.get("ok"):
+        return {"ok": False, "dictate": dic, "error": dic.get("error") or "Dictate demo failed."}
+
+    st_obj = dic.get("structured") or {}
+    struct_items = st_obj.get("items") or []
+    analysis = engine.analyze_basket(
+        items=struct_items if struct_items else None,
+        freeform_query="" if struct_items else dic.get("clean_text", ""),
+        state=normalize_state_name(st_obj.get("state") or "Delhi"),
+        pin_code=str(st_obj.get("pin_code") or "110001"),
+        target_language=target_language if target_language in SUPPORTED_LANGUAGES else "hi-IN",
+        use_prism=True,
+        include_doctor_note=True,
+        api_key_override=user_key,
+    )
+    return {
+        "ok": True,
+        "spoken_raw_prompt": disfluent_prompt,
+        "spoken_audio": tts,
+        "dictate": dic,
+        "analysis": analysis,
+    }
+
+
+@app.post("/api/caregiver-voice-clone")
+async def api_caregiver_voice_clone(
+    request: Request,
+    text: str = Form(...),
+    language_code: str = Form("hi-IN"),
+    consent_confirmed: bool = Form(False),
+    use_sample_caregiver_voice: bool = Form(False),
+    ref_audio: UploadFile | None = File(None),
+) -> JSONResponse:
+    """Stateless consent-gated cross-lingual caregiver voice note via Content Studio (`POST /voices/clone`)."""
+    _check_rate_limit(_client_ip(request))
+    if not consent_confirmed:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "ok": False,
+                "error": "Explicit self-voice consent is required. Check the consent confirmation box to proceed.",
+            },
+        )
+    user_key = _extract_user_sarvam_key(request)
+    audio_bytes = b""
+    fname = "caregiver_ref.mp3"
+    ctype = "audio/mpeg"
+
+    if ref_audio is not None:
+        audio_bytes = await ref_audio.read()
+        fname = ref_audio.filename or "caregiver_ref.webm"
+        ctype = ref_audio.content_type or "audio/webm"
+        if len(audio_bytes) > 8 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Reference audio exceeds 8 MB limit.")
+    elif use_sample_caregiver_voice:
+        ref_sample = engine.sarvam.synthesize_speech_bulbul(
+            "Hi Amma and Papa, I checked our monthly prescription prices on BachatSetu so we can save safely at our neighbourhood Jan Aushadhi store.",
+            language_code="en-IN",
+            api_key_override=user_key,
+        )
+        if ref_sample.get("ok") and ref_sample.get("audio_base64"):
+            audio_bytes = base64.b64decode(ref_sample["audio_base64"])
+
+    if not audio_bytes:
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Upload/record a 10-15s voice clip or choose sample caregiver demo."})
+
+    res = engine.sarvam.clone_caregiver_voice_summary(
+        ref_audio_bytes=audio_bytes,
+        filename=fname,
+        content_type=ctype,
+        text=text,
+        language_code=language_code,
+        consent_confirmed=consent_confirmed,
+        api_key_override=user_key,
+    )
+    return JSONResponse(status_code=200 if res.get("ok") else 400, content=res)

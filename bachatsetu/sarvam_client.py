@@ -9,6 +9,8 @@ Integrates 7 Sarvam AI products cleanly using official endpoints and `api-subscr
   5. Mayura / Sarvam Translate: `POST /translate` & `POST /text-lid` (`sarvam-translate:v1`, `mayura:v1`)
   6. Bulbul v4 (Text-to-Speech): `POST /text-to-speech` (`bulbul:v4-flash` / configurable `SARVAM_TTS_MODEL`)
   7. Sarvam 105B (Chat & Doctor Checklist): `POST /v1/chat/completions` (`sarvam-105b`)
+  8. Sarvam Dictate (Self-Correction-Aware Prescription Dictation): `POST /v2/dictate` (`client.dictate.transcribe` with pharma `vocabulary` & JSON `output_rules`)
+  9. Content Studio (Consent-Gated Cross-Lingual Caregiver Voice Note): `POST /voices/clone` (`client.voice_cloning.convert` stateless inline `ref_audio`)
 """
 
 from __future__ import annotations
@@ -70,7 +72,9 @@ class SarvamGateway:
         self._stats: dict[str, int] = {
             "prism_calls": 0,
             "saaras_stt_calls": 0,
+            "dictate_calls": 0,
             "bulbul_tts_calls": 0,
+            "voice_cloning_calls": 0,
             "translate_calls": 0,
             "doc_ai_calls": 0,
             "token_factory_calls": 0,
@@ -106,8 +110,10 @@ class SarvamGateway:
                 "products_integrated": [
                     "Document AI (Sarvam Vision)",
                     "Saaras v4 (Speech-to-Text)",
+                    "Sarvam Dictate (Self-Correction Prescription Dictation)",
                     "Sarvam Prism (System-1 Decisions API)",
                     "Bulbul v4 (Text-to-Speech)",
+                    "Content Studio (Consent-Gated Caregiver Voice Cloning)",
                     "Mayura / Sarvam Translate",
                     "Token Factory (Gemma 4 / GLM 5.3 Flash / EmbeddingGemma-2)",
                     "Sarvam 105B",
@@ -708,6 +714,151 @@ class SarvamGateway:
             return out
         except Exception as exc:
             return {"ok": False, "note": "", "error": str(exc)[:180]}
+
+    # ------------------------------------------------------------------
+    # 8. Sarvam Dictate (`POST /v2/dictate` / `client.dictate.transcribe`)
+    # ------------------------------------------------------------------
+    def dictate_prescription(
+        self,
+        audio_bytes: bytes,
+        filename: str = "rx_dictation.webm",
+        content_type: str = "audio/webm",
+        language_code: str = "en-IN",
+        api_key_override: str | None = None,
+    ) -> dict[str, Any]:
+        """Turn disfluent spoken prescriptions (incl. 'Telma 20, no sorry, Telma 40') into clean text + JSON via Sarvam Dictate."""
+        d_lang = "or-IN" if language_code == "od-IN" else (language_code if language_code in SUPPORTED_LANGUAGES else "en-IN")
+        ckey = f"dictate:{d_lang}:" + hashlib.sha256(audio_bytes).hexdigest()[:32]
+        cached = self._cache_get(ckey)
+        if cached is not None:
+            return {**cached, "cached": True}
+
+        key = self._resolve_key(api_key_override)
+        if not key or SarvamAI is None:
+            return {"ok": False, "error": "No SARVAM_API_KEY configured for Sarvam Dictate."}
+
+        t0 = time.perf_counter()
+        pharma_vocab = [
+            {"word": "Glycomet-GP 2", "sounds_like": ["Glycomet GP 2", "Glycomate GP 2"]},
+            {"word": "Glycomet-GP 1", "sounds_like": ["Glycomet GP 1"]},
+            {"word": "Augmentin 625", "sounds_like": ["Aagament 625", "Agmentin 625"]},
+            {"word": "Thyronorm 50", "sounds_like": ["Thyronor 50"]},
+            {"word": "Telma 40"},
+            {"word": "Telma-AM", "sounds_like": ["Telma AM", "Telmaa AM"]},
+            {"word": "Pan-D", "sounds_like": ["Pan D"]},
+            {"word": "Atorva 20"},
+            {"word": "Rosuvas F 20", "sounds_like": ["Rosuvaas F 20"]},
+            {"word": "Montair-LC", "sounds_like": ["Montair LC", "Monter LC"]},
+            {"word": "Ecosprin 75", "sounds_like": ["Ecospreen 75"]},
+            {"word": "Dolo 650"},
+            {"word": "Azithral 500"},
+            {"word": "Jan Aushadhi"},
+        ]
+        output_rules = (
+            "Return only one JSON object with exactly these keys and no other text. "
+            "Drop any retracted or corrected items ('no sorry', 'wait not that'). Use null if not said:\n"
+            '{"state": string | null, "pin_code": string | null, "electricity_monthly_inr": number | null, '
+            '"items": [{"name": string, "monthly_units": number}]}'
+        )
+        try:
+            client = SarvamAI(api_subscription_key=key)
+            res = client.dictate.transcribe(
+                file=(filename, audio_bytes, content_type),
+                language_code=d_lang,
+                vocabulary=pharma_vocab,
+                output_rules=output_rules,
+            )
+            with self._lock:
+                self._stats["dictate_calls"] += 1
+            raw_out_txt = getattr(getattr(res, "output", None), "text", "") or ""
+            structured = self._extract_json_object(raw_out_txt)
+            corrections = [
+                {
+                    "heard": getattr(c, "heard", ""),
+                    "wrote": getattr(c, "wrote", ""),
+                    "source": getattr(c, "source", "vocabulary"),
+                }
+                for c in (getattr(res, "corrections", None) or [])
+            ]
+            out = {
+                "ok": True,
+                "engine": "Sarvam Dictate (/v2/dictate + vocabulary + output_rules)",
+                "language_code": d_lang,
+                "clean_text": (getattr(res, "text", "") or "").strip(),
+                "structured": structured,
+                "corrections": corrections,
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "cached": False,
+            }
+            if out["clean_text"]:
+                self._cache_put(ckey, "dictate", out)
+            return out
+        except Exception as exc:
+            return {"ok": False, "error": f"Sarvam Dictate error: {str(exc)[:220]}"}
+
+    # ------------------------------------------------------------------
+    # 9. Content Studio Instant Voice Cloning (`POST /voices/clone` / `client.voice_cloning.convert`)
+    # ------------------------------------------------------------------
+    def clone_caregiver_voice_summary(
+        self,
+        *,
+        ref_audio_bytes: bytes,
+        filename: str = "caregiver_ref.mp3",
+        content_type: str = "audio/mpeg",
+        text: str,
+        language_code: str = "hi-IN",
+        consent_confirmed: bool = False,
+        api_key_override: str | None = None,
+    ) -> dict[str, Any]:
+        """Stateless consent-gated cross-lingual caregiver voice note via `POST /voices/clone` (`ref_audio` only; zero stored voice_id)."""
+        if not consent_confirmed:
+            return {
+                "ok": False,
+                "error": "Explicit self-voice consent is required before synthesizing a caregiver voice note. Never clone another person's voice.",
+            }
+        clean_txt = " ".join(text.split())[:420]
+        if not clean_txt or not ref_audio_bytes:
+            return {"ok": False, "error": "Reference audio and summary text are required."}
+
+        vc_lang = language_code if language_code in SUPPORTED_LANGUAGES else "hi-IN"
+        ckey = "vclone:" + hashlib.sha256(ref_audio_bytes[:8192] + f"|{vc_lang}|{clean_txt}".encode("utf-8")).hexdigest()[:32]
+        cached = self._cache_get(ckey)
+        if cached is not None:
+            return {**cached, "cached": True}
+
+        key = self._resolve_key(api_key_override)
+        if not key or SarvamAI is None:
+            return {"ok": False, "error": "No SARVAM_API_KEY configured for Content Studio Voice Cloning."}
+
+        t0 = time.perf_counter()
+        try:
+            client = SarvamAI(api_subscription_key=key)
+            vc_res = client.voice_cloning.convert(
+                ref_audio=(filename, ref_audio_bytes, content_type),
+                text=clean_txt,
+                language_code=vc_lang,
+                output_audio_codec="mp3",
+            )
+            with self._lock:
+                self._stats["voice_cloning_calls"] += 1
+            audio_b64 = getattr(vc_res, "audio_b64", None) or getattr(vc_res, "audio", "")
+            if not audio_b64:
+                return {"ok": False, "error": "Empty audio returned from Content Studio Voice Cloning."}
+            out = {
+                "ok": True,
+                "engine": "Sarvam Content Studio Instant Voice Cloning (stateless /voices/clone)",
+                "language_code": vc_lang,
+                "audio_base64": audio_b64,
+                "mime_type": "audio/mpeg",
+                "request_id": getattr(vc_res, "request_id", None),
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "stateless_zero_retention": True,
+                "cached": False,
+            }
+            self._cache_put(ckey, "voice-cloning", out)
+            return out
+        except Exception as exc:
+            return {"ok": False, "error": f"Voice cloning error: {str(exc)[:220]}"}
 
     @staticmethod
     def _extract_json_object(text: str) -> dict[str, Any]:

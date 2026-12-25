@@ -15,7 +15,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.2 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.3 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
@@ -553,7 +553,7 @@ input:focus, select:focus, textarea:focus {
     <aside class="panel">
       <div class="mode-tabs">
         <button class="mode-tab active" id="tabBasket" onclick="switchMode('basket')">💊 Medicine Basket</button>
-        <button class="mode-tab" id="tabVoice" onclick="switchMode('voice')">🎙️ Voice (Saaras)</button>
+        <button class="mode-tab" id="tabVoice" onclick="switchMode('voice')">🎙️ Voice &amp; Dictate</button>
         <button class="mode-tab" id="tabScan" onclick="switchMode('scan')">📸 Snap Bill / PDF</button>
       </div>
 
@@ -569,13 +569,19 @@ input:focus, select:focus, textarea:focus {
         <div class="basket-list" id="basketList"></div>
       </div>
 
-      <!-- MODE 2: VOICE (SAARAS V4) -->
+      <!-- MODE 2: VOICE (SAARAS V4 + SARVAM DICTATE) -->
       <div id="paneVoice" style="display:none">
         <div class="mic-box">
           <button class="mic-btn" id="micBtn" onclick="toggleMicRecording()" title="Push to talk in any Indian language">🎙️</button>
           <div style="font-weight:700;font-size:13.5px" id="micStatus">Tap to Speak in Hindi, Tamil, Telugu, Marathi, Kannada, English...</div>
-          <div style="font-size:11.5px;color:#64748B;margin-top:4px">Powered by <b>Sarvam Saaras v4</b> + Phonetic Strength-Locked Brand Resolver</div>
+          <div style="display:flex;justify-content:center;gap:12px;margin-top:7px;font-size:11.5px;color:#334155">
+            <label style="cursor:pointer"><input type="radio" name="voiceEngineMode" value="saaras" checked> <b>Saaras v4</b> (11-Lang STT)</label>
+            <label style="cursor:pointer"><input type="radio" name="voiceEngineMode" value="dictate"> <b>Sarvam Dictate</b> (Self-Correction Rx)</label>
+          </div>
         </div>
+        <button class="btn-secondary" style="width:100%;margin-bottom:10px;background:#FFF7ED;color:#C2410C;border-color:#FED7AA;text-align:left" onclick="runDictateSelfCorrectionDemo()">
+          🩺 <b>Sarvam Dictate Self-Correction Demo:</b> <i>“Write Telma 20, no sorry, Telma 40 thirty tablets, and Glycomet GP 2…”</i> → Drops retracted 20mg!
+        </button>
         <div class="field-label">Or Test a Live <code>Bulbul v4 → Saaras v4</code> Regional Voice Round-Trip:</div>
         <div class="voice-chips" id="voiceChips"></div>
       </div>
@@ -692,6 +698,32 @@ input:focus, select:focus, textarea:focus {
 </div>
 
 <!-- BYO SARVAM API KEY MODAL -->
+<div class="modal-backdrop" id="caregiverModal" onclick="if(event.target===this)openModal(null)">
+  <div class="modal-box" style="max-width:540px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0;font-size:18.5px">👨‍👩‍👧 Cross-Lingual Caregiver Voice Note (Content Studio)</h2>
+      <button class="rm-btn" onclick="openModal(null)">✕</button>
+    </div>
+    <p style="font-size:13px;color:#475569;margin-top:0">
+      Elderly parents trust medicine-switch instructions most when heard in their own son or daughter's familiar voice.
+      Uses stateless <b>Sarvam Content Studio Instant Voice Cloning</b> (<code>POST /voices/clone</code> inline <code>ref_audio</code> — <b>zero permanent voice ID stored</b>).
+    </p>
+    <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#92400E">
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
+        <input type="checkbox" id="caregiverConsentChk" style="margin-top:3px">
+        <span><b>Ethical Voice Consent Guardrail (Required):</b> I confirm the reference clip is my own consenting voice (or the built-in synthetic demo clip) and will never be used to impersonate anyone else.</span>
+      </label>
+    </div>
+    <label class="field-label">Optional: Upload Your 10–15s Reference Voice Clip (WAV/MP3/WebM)</label>
+    <input type="file" id="caregiverRefFile" accept="audio/*" style="margin-bottom:12px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="btn-secondary" id="caregiverSampleBtn" onclick="runCaregiverVoiceClone(true)">▶ Speak Summary with Sample Caregiver Ref</button>
+      <button class="btn-primary" id="caregiverUploadBtn" style="width:auto;padding:9px 16px" onclick="runCaregiverVoiceClone(false)">🔊 Speak with Uploaded Voice</button>
+    </div>
+    <div id="caregiverStatusMsg" style="font-size:12.5px;color:#065F46;margin-top:10px;font-weight:600"></div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="keyModal" onclick="if(event.target===this)openModal(null)">
   <div class="modal-box" style="max-width:500px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -1000,6 +1032,9 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
         <button class="btn-voice-play" id="ttsPlayBtn" onclick="playSavingsVoice()">
           🔊 Speak in Selected Language (Bulbul)
         </button>
+        <button class="btn-doc-note" onclick="openModal('caregiverModal')">
+          👨‍👩‍👧 Caregiver Voice (Clone)
+        </button>
         <button class="btn-doc-note" onclick="requestDoctorChecklist()">
           📋 Doctor Checklist (Sarvam 105B)
         </button>
@@ -1222,7 +1257,10 @@ async function toggleMicRecording() {
       fd.append('state', document.getElementById('stateSelect').value);
       fd.append('pin_code', document.getElementById('pinInput').value.trim());
       fd.append('target_language', document.getElementById('langSelect').value);
-      const r = await fetch('/api/voice-query', {method: 'POST', headers: apiHeaders(false), body: fd});
+      const useDictate = document.querySelector('input[name="voiceEngineMode"]:checked')?.value === 'dictate';
+      if (useDictate) fd.append('language_code', document.getElementById('langSelect').value);
+      const endpoint = useDictate ? '/api/dictate-prescription' : '/api/voice-query';
+      const r = await fetch(endpoint, {method: 'POST', headers: apiHeaders(false), body: fd});
       const d = await r.json();
       st.textContent = 'Tap to Speak in Any Indian Language';
       if (!d.ok) {
@@ -1230,6 +1268,20 @@ async function toggleMicRecording() {
         return;
       }
       LAST_ANALYSIS = d.analysis;
+      if (useDictate && d.dictate) {
+        if (d.dictate.structured && d.dictate.structured.items) {
+          BASKET = d.dictate.structured.items;
+          renderBasket();
+        }
+        const corrHtml = (d.dictate.corrections || []).map(c => `<code>${esc(c.heard)} → ${esc(c.wrote)}</code>`).join(' · ');
+        const hdr = `<div class="panel" style="margin-bottom:14px;background:#FFF7ED;border-color:#FED7AA">
+          <div style="font-size:12px;font-weight:800;color:#C2410C">🩺 Sarvam Dictate Clean Prescription (${d.dictate.latency_ms} ms)</div>
+          <div style="font-size:14px;font-weight:600;margin-top:4px">${esc(d.dictate.clean_text)}</div>
+          ${corrHtml ? `<div style="font-size:12px;color:#9A3412;margin-top:4px">Vocabulary &amp; Self-Corrections: ${corrHtml}</div>` : ''}
+        </div>`;
+        renderAnalysisResults(d.analysis, hdr);
+        return;
+      }
       if (d.analysis.parsed_query_meta && d.analysis.parsed_query_meta.items) {
         BASKET = d.analysis.parsed_query_meta.items;
         renderBasket();
@@ -1246,6 +1298,83 @@ async function toggleMicRecording() {
   } catch (err) {
     alert('Microphone access unavailable (' + err.message + '). Try any of the 4 live regional voice chips below!');
   }
+}
+
+async function runDictateSelfCorrectionDemo() {
+  const area = document.getElementById('resultsArea');
+  area.innerHTML = `<div class="panel" style="text-align:center;padding:38px">
+    🩺 Running live <b>Sarvam Dictate</b> (<code>POST /v2/dictate</code> + Pharma <code>vocabulary</code> + JSON <code>output_rules</code>) on disfluent self-corrected speech…
+  </div>`;
+  const lang = document.getElementById('langSelect').value;
+  const r = await fetch('/api/demo-dictate-self-correction?target_language=' + encodeURIComponent(lang), {
+    method: 'POST',
+    headers: apiHeaders(true),
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    area.innerHTML = `<div class="panel" style="color:#B91C1C">${esc(d.error || 'Dictate demo failed')}</div>`;
+    return;
+  }
+  if (d.spoken_audio && d.spoken_audio.audio_base64) {
+    if (currentAudio) currentAudio.pause();
+    currentAudio = new Audio('data:audio/mpeg;base64,' + d.spoken_audio.audio_base64);
+    currentAudio.play().catch(() => {});
+  }
+  LAST_ANALYSIS = d.analysis;
+  const dic = d.dictate || {};
+  if (dic.structured && dic.structured.items) {
+    BASKET = dic.structured.items;
+    renderBasket();
+  }
+  if (d.analysis.state) document.getElementById('stateSelect').value = d.analysis.state;
+  if (d.analysis.pin_code) document.getElementById('pinInput').value = d.analysis.pin_code;
+  const corrHtml = (dic.corrections || []).map(c => `<span class="badge-pill warn" style="margin-right:5px">Heard “${esc(c.heard)}” → Wrote <b>${esc(c.wrote)}</b></span>`).join('');
+  const banner = `<div class="panel" style="margin-bottom:14px;background:#FFF7ED;border-color:#FED7AA">
+    <div style="font-size:12px;font-weight:800;color:#C2410C;text-transform:uppercase">🩺 Live Sarvam Dictate (/v2/dictate) · Retracted Dosage Dropped Safely (${dic.latency_ms || 0} ms)</div>
+    <div style="font-size:12.5px;color:#7C2D12;margin-top:4px"><b>Spoken Raw Audio:</b> “${esc(d.spoken_raw_prompt)}”</div>
+    <div style="font-size:13.5px;font-weight:700;color:#0F172A;margin-top:5px"><b>Dictate Cleaned Output:</b> ${esc(dic.clean_text)}</div>
+    <div style="margin-top:6px">${corrHtml}</div>
+  </div>`;
+  renderAnalysisResults(d.analysis, banner);
+}
+
+async function runCaregiverVoiceClone(useSample) {
+  if (!LAST_ANALYSIS) return;
+  const chk = document.getElementById('caregiverConsentChk');
+  const msg = document.getElementById('caregiverStatusMsg');
+  if (!chk.checked) {
+    msg.style.color = '#B91C1C';
+    msg.textContent = '⚠️ Consent Guardrail: Please check the self-voice consent confirmation box above first.';
+    return;
+  }
+  const fileEl = document.getElementById('caregiverRefFile');
+  if (!useSample && (!fileEl.files || !fileEl.files[0])) {
+    msg.style.color = '#B91C1C';
+    msg.textContent = 'Please select a 10–15s audio file or click "Speak Summary with Sample Caregiver Ref".';
+    return;
+  }
+  msg.style.color = '#065F46';
+  msg.textContent = '⏳ Synthesizing cross-lingual caregiver voice note via stateless Content Studio (/voices/clone)…';
+  const fd = new FormData();
+  const lang = document.getElementById('langSelect').value;
+  fd.append('text', LAST_ANALYSIS.localized_summary || LAST_ANALYSIS.english_summary);
+  fd.append('language_code', lang);
+  fd.append('consent_confirmed', 'true');
+  fd.append('use_sample_caregiver_voice', useSample ? 'true' : 'false');
+  if (!useSample && fileEl.files[0]) fd.append('ref_audio', fileEl.files[0]);
+
+  const r = await fetch('/api/caregiver-voice-clone', {method: 'POST', headers: apiHeaders(false), body: fd});
+  const d = await r.json();
+  if (!d.ok || !d.audio_base64) {
+    msg.style.color = '#B91C1C';
+    msg.textContent = d.error || 'Voice cloning failed.';
+    return;
+  }
+  msg.style.color = '#065F46';
+  msg.textContent = `✓ Playing cross-lingual caregiver voice (${lang}, ${d.latency_ms} ms · zero stored voice_id)!`;
+  if (currentAudio) currentAudio.pause();
+  currentAudio = new Audio('data:' + (d.mime_type || 'audio/mpeg') + ';base64,' + d.audio_base64);
+  currentAudio.play().catch(() => {});
 }
 
 async function handleBillUpload(ev) {

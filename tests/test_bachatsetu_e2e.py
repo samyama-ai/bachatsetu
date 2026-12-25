@@ -299,6 +299,22 @@ def test_static_media_endpoints_support_head_and_get() -> None:
         assert expected_ct in rh.headers.get("content-type", "")
 
 
+def test_caregiver_voice_clone_consent_guardrail_enforcement() -> None:
+    """Stateless Content Studio voice cloning must strictly reject any request without explicit self-voice consent."""
+    r = client.post(
+        "/api/caregiver-voice-clone",
+        data={
+            "text": "पापा, जन औषधि से हर साल पंद्रह हज़ार रुपये बचेंगे।",
+            "language_code": "hi-IN",
+            "consent_confirmed": "false",
+            "use_sample_caregiver_voice": "true",
+        },
+    )
+    assert r.status_code == 400
+    assert r.json()["ok"] is False
+    assert "consent" in r.json()["error"].lower()
+
+
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     source_files = [
         p for p in ROOT.rglob("*")
@@ -318,12 +334,14 @@ def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
         "Token Factory": ["gemma4", "glm5.3", "embeddinggemma"],
         "Sarvam Prism": ["sarvam-prism", "systemone", "decisions.create"],
         "Saaras": ["saaras", "speech_to_text", "speech-to-text"],
+        "Dictate": ["dictate"],
         "Bulbul": ["bulbul", "text_to_speech", "text-to-speech"],
+        "Content Studio": ["voice_cloning", "voices/clone"],
         "Mayura / Sarvam Translate": ["mayura", "sarvam-translate", "/translate", "text-lid"],
         "Document AI": ["doc_ai", "doc-ai", "sarvam-vision"],
     }
     detected = [prod for prod, toks in detectors.items() if any(t in low for t in toks)]
-    assert len(detected) == 7, f"Expected all 7 Sarvam products detected, got {detected}"
+    assert len(detected) == 9, f"Expected all 9 Sarvam products detected, got {detected}"
 
     assert "sk_" + "n4" not in combined
     non_test_low = "\n".join(

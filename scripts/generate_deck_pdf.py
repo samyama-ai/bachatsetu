@@ -36,7 +36,7 @@ def build_tex(kendra_count: int, pin_count: int) -> str:
 \setbeamercolor{{palette secondary}}{{bg=SamyamaEmerald,fg=white}}
 \setbeamercolor{{palette tertiary}}{{bg=SamyamaIndigo,fg=white}}
 
-\title[BachatSetu v2.2]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator \& Household Subsidy Savings Engine}}
+\title[BachatSetu v2.3]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator \& Household Subsidy Savings Engine}}
 \subtitle{{Sarvam Year-End Hackathon (Dec 25--30, 2026) $\cdot$ Track 03: \textbf{{Save More Money}}}}
 \author[Team Samyama]{{Sandeep Kunkunuru \& Madhulatha Mandarapu (\textbf{{Samyama.AI}})}}
 \date[Dec 2026]{{Live HTTPS: \texttt{{https://bachatsetu.azurewebsites.net}} $\cdot$ Repo: \texttt{{github.com/samyama-ai/bachatsetu}}}}
@@ -87,21 +87,24 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \end{{frame}}
 
 % Slide 4
-\begin{{frame}}{{3. Complete 7-Product Sarvam AI Stack (Every API Doing Essential Work)}}
-\scriptsize
-\begin{{tabular}}{{p{{2.7cm}}p{{4.3cm}}p{{6.4cm}}}}
+\begin{{frame}}{{3. Complete 9-Product Sarvam AI Stack (Every API Doing Essential Work)}}
+\resizebox{{\textwidth}}{{!}}{{%
+\begin{{tabular}}{{p{{4.0cm}}p{{6.4cm}}p{{9.6cm}}}}
 \toprule
 \textbf{{Sarvam Product}} & \textbf{{Live Endpoint \& Model}} & \textbf{{Production Role in BachatSetu}} \\
 \midrule
 \textbf{{1. Document AI}} & \texttt{{/doc-ai/v1/job/parse}} (\texttt{{md}}) & Multi-page PDF pharmacy \& utility invoice table extraction. \\
 \textbf{{2. Token Factory}} & \texttt{{/v2/chat/completions}} (\texttt{{gemma4}}), \texttt{{/v2/embeddings}} (\texttt{{embeddinggemma-2}}) & Sub-1s camera-photo prescription/strip OCR + PIN extraction + 768-d cross-lingual vectors. \\
 \textbf{{3. Saaras v4}} & \texttt{{/speech-to-text}} (\texttt{{saaras:v4}} + \texttt{{keyterms}}) & Regional push-to-talk + phonetic consonant-skeleton \& strength-locked brand resolver. \\
-\textbf{{4. Sarvam Prism}} & \texttt{{/v2/systemone}} (\texttt{{sarvam-prism}}) & Calibrated System-1 dosage \& form equivalence safety gate (\texttt{{decisions.create}}). \\
-\textbf{{5. Mayura / Translate}} & \texttt{{/translate}} (\texttt{{mayura:v1}}, \texttt{{sarvam-translate:v1}}), \texttt{{/text-lid}} & Script detection, Indic-to-canonical query bridge \& 11-language savings summaries. \\
-\textbf{{6. Bulbul v4}} & \texttt{{/text-to-speech}} (\texttt{{bulbul:v4-flash}}) & Natural regional voice briefings for elderly parents \& low-literacy households. \\
-\textbf{{7. Sarvam 105B}} & \texttt{{/v1/chat/completions}} (\texttt{{sarvam-105b-conversations}}) & Grounded 3-bullet \emph{{Doctor \& Jan Aushadhi Pharmacist}} verification checklist. \\
+\textbf{{4. Dictate}} & \texttt{{/v2/dictate}} (\texttt{{vocabulary}} + \texttt{{output\_rules}}) & Self-correction-aware Rx dictation (drops retracted \emph{{``Telma 20, no sorry, Telma 40''}}). \\
+\textbf{{5. Sarvam Prism}} & \texttt{{/v2/systemone}} (\texttt{{sarvam-prism}}) & Calibrated System-1 dosage \& form equivalence safety gate (\texttt{{decisions.create}}). \\
+\textbf{{6. Mayura / Translate}} & \texttt{{/translate}} (\texttt{{mayura:v1}}, \texttt{{sarvam-translate:v1}}), \texttt{{/text-lid}} & Script detection, Indic-to-canonical query bridge \& 11-language savings summaries. \\
+\textbf{{7. Bulbul v4}} & \texttt{{/text-to-speech}} (\texttt{{bulbul:v4-flash}}) & Natural regional voice briefings for elderly parents \& low-literacy households. \\
+\textbf{{8. Content Studio}} & \texttt{{/voices/clone}} (stateless inline \texttt{{ref\_audio}}) & Consent-gated cross-lingual caregiver voice note (zero permanent \texttt{{voice\_id}} retention). \\
+\textbf{{9. Sarvam 105B}} & \texttt{{/v1/chat/completions}} (\texttt{{sarvam-105b-conversations}}) & Grounded 3-bullet \emph{{Doctor \& Jan Aushadhi Pharmacist}} verification checklist. \\
 \bottomrule
-\end{{tabular}}
+\end{{tabular}}%
+}}
 \end{{frame}}
 
 % Slide 5

@@ -4,8 +4,8 @@
 > *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,052` priced official codes vs. `253,973` Indian brands), nearest official **Jan Aushadhi Kendra** stores by 6-digit PIN (`22,306` stores across `9,016` PIN codes), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
 
 - **Live HTTPS App:** [`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites.net)
-- **Hosted 1200p Walkthrough Video:** [`https://bachatsetu.azurewebsites.net/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4) ([`extra/bachatsetu-walkthrough.mp4`](extra/bachatsetu-walkthrough.mp4))
-- **Hosted 7-Slide Presentation Deck (PDF):** [`https://bachatsetu.azurewebsites.net/deck.pdf`](https://bachatsetu.azurewebsites.net/deck.pdf) ([`extra/BachatSetu_Sarvam_Hackathon_Deck.pdf`](extra/BachatSetu_Sarvam_Hackathon_Deck.pdf))
+- **🎬 22-Second HD Product Walkthrough Video (1920×1200 @ 30fps MP4):** [`https://bachatsetu.azurewebsites.net/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4) · [GitHub Raw MP4](https://github.com/samyama-ai/bachatsetu/raw/main/extra/bachatsetu-walkthrough.mp4)
+- **📑 Hosted 7-Slide Presentation Deck (PDF):** [`https://bachatsetu.azurewebsites.net/deck.pdf`](https://bachatsetu.azurewebsites.net/deck.pdf) ([`extra/BachatSetu_Sarvam_Hackathon_Deck.pdf`](extra/BachatSetu_Sarvam_Hackathon_Deck.pdf))
 - **Team:** **`Samyama`** (Sandeep Kunkunuru & Madhulatha Mandarapu · [Samyama.AI](https://samyama.ai))
 - **License:** Apache-2.0
 
@@ -32,14 +32,14 @@ Over **60% of out-of-pocket healthcare spending in India** goes toward branded p
 
 ---
 
-## Architecture & 7-Product Sarvam AI Integration
+## Architecture & 9-Product Sarvam AI Integration
 
 ```mermaid
 flowchart LR
     U["Citizen / Family Caregiver\n(11 Indian Languages)"]
     subgraph Input["Multimodal Indian Input Layer (Sarvam AI)"]
         DOC["Sarvam Document AI\n(/doc-ai/v1/job/parse PDF)\n+ Token Factory Gemma 4 Vision"]
-        STT["Sarvam Saaras v4\n(/speech-to-text + Pharma Keyterms)"]
+        STT["Sarvam Saaras v4 (/speech-to-text)\n+ Sarvam Dictate (/v2/dictate\nSelf-Correction Rx JSON)"]
         LID["Mayura / Sarvam Translate\n(/text-lid + /translate)"]
     end
     subgraph Core["Deterministic + System-1 Verification Core"]
@@ -47,13 +47,13 @@ flowchart LR
         PRISM["Sarvam Prism (/v2/systemone)\nCalibrated Exact-Dosage & Safety Gate"]
     end
     subgraph Output["Actionable Regional Output (Sarvam AI)"]
-        TTS["Sarvam Bulbul v4\n(/text-to-speech Regional Briefing)"]
+        TTS["Sarvam Bulbul v4 (/text-to-speech)\n+ Content Studio (/voices/clone\nConsent-Gated Caregiver Voice)"]
         LLM["Sarvam 105B\n(/v1/chat/completions Doctor Checklist)"]
-        ACT["PIN Kendra Locator + Google Maps\n+ WhatsApp & Printable Doctor PDF"]
+        ACT["PIN Kendra Locator + Google Maps\n+ WhatsApp, CSV & Printable Doctor PDF"]
     end
 
     U -->|Bill Photo / PDF| DOC --> SG
-    U -->|Regional Voice| STT --> LID --> SG
+    U -->|Regional Voice / Dictation| STT --> LID --> SG
     U -->|Brand / Salt / PIN| SG
     SG <-->|Verify Exact Salt & mg| PRISM
     PRISM --> TTS --> U
@@ -64,11 +64,13 @@ flowchart LR
 |---|---|---|---|
 | **1** | **Document AI (`Sarvam Vision`)** | `POST /doc-ai/v1/job/parse` (`output_format="md"`) | Parses multi-page PDF pharmacy & household utility invoices into structured Markdown tables ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **2** | **Saaras** | `POST /speech-to-text` (`model="saaras:v4"`, pharmaceutical `keyterms`) | Transcribes spoken Hindi, Tamil, Telugu, Marathi, Kannada, Bengali, Gujarati, Malayalam, Punjabi, Odia & Hinglish queries ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **3** | **Sarvam Prism** | `POST /v2/systemone` (`model="sarvam-prism"`, `decisions.create`) | Calibrated System-1 probability verification (`noul` + `choice`) confirming exact salt-strength & dosage-form safety with `0` generated tokens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **4** | **Bulbul** | `POST /text-to-speech` (`model="bulbul:v4-flash"`, `enable_preprocessing=True`) | Speaks personalized monthly & annual ₹ savings briefings aloud in 11 Indian languages for elderly parents & low-literacy citizens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **5** | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, `sarvam-translate:v1`) & `POST /text-lid` | Detects Indic script/language, bridges vernacular medicine mentions, and localizes savings cards ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **6** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-1.5s camera-photo medicine-strip & bill line-item + PIN OCR + `768-d` cross-lingual embeddings ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
-| **7** | **Sarvam 105B** | `POST /v1/chat/completions` (`model="sarvam-105b-conversations"`) | Generates a grounded 3-bullet *"Questions for Your Doctor & Jan Aushadhi Pharmacist"* checklist strictly constrained by verified graph facts ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **3** | **Dictate** | `POST /v2/dictate` (`client.dictate.transcribe`, pharma `vocabulary` + `sounds_like` + JSON `output_rules`) | Self-correction-aware prescription dictation — drops retracted dosages (*"Telma 20, no sorry, Telma 40"*) and emits clean structured JSON ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **4** | **Sarvam Prism** | `POST /v2/systemone` (`model="sarvam-prism"`, `decisions.create`) | Calibrated System-1 probability verification (`noul` + `choice`) confirming exact salt-strength & dosage-form safety with `0` generated tokens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **5** | **Bulbul** | `POST /text-to-speech` (`model="bulbul:v4-flash"`, `enable_preprocessing=True`) | Speaks personalized monthly & annual ₹ savings briefings aloud in 11 Indian languages for elderly parents & low-literacy citizens ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **6** | **Content Studio (`Instant Voice Cloning`)** | `POST /voices/clone` (`client.voice_cloning.convert` stateless inline `ref_audio`) | Consent-gated cross-lingual caregiver voice note — speaks verified regional-language savings in an adult child's familiar voice with zero permanent `voice_id` retention ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **7** | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, `sarvam-translate:v1`) & `POST /text-lid` | Detects Indic script/language, bridges vernacular medicine mentions, and localizes savings cards ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **8** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-1.5s camera-photo medicine-strip & bill line-item + PIN OCR + `768-d` cross-lingual embeddings ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **9** | **Sarvam 105B** | `POST /v1/chat/completions` (`model="sarvam-105b-conversations"`) | Generates a grounded 3-bullet *"Questions for Your Doctor & Jan Aushadhi Pharmacist"* checklist strictly constrained by verified graph facts ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 
 ---
 
