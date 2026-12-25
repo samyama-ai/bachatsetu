@@ -161,7 +161,9 @@ FORM_STOP_TOKENS = {
 }
 
 PHARMA_COMBO_MODIFIERS = {
-    "gp", "am", "lc", "ct", "av", "cv", "ds", "dds", "plus", "gold", "trio", "h", "d", "m", "mv", "beta",
+    "gp", "am", "lc", "ct", "av", "cv", "ds", "dds", "plus", "gold", "trio",
+    "h", "d", "m", "f", "l", "a", "c", "v", "mv", "beta", "at", "ch", "ln",
+    "nt", "me", "rd", "ls", "it", "tg", "ez", "oz", "tz", "lb", "az",
 }
 
 
@@ -648,10 +650,14 @@ class BachatSetuGraphEngine:
 
         STOP_WORDS = FORM_STOP_TOKENS | {
             "strip", "strips", "pills", "pill", "tab", "cap", "we", "are", "using",
-            "taking", "takes", "costs", "cost", "every", "month", "monthly", "for",
-            "and", "the", "of", "in", "what", "prices", "government", "schemes",
-            "my", "father", "mother", "parents", "money", "saved", "save", "can",
-            "be", "how", "much", "recipe", "food", "bill",
+            "use", "uses", "used", "buy", "buying", "bought", "purchase", "need", "needs",
+            "want", "wants", "take", "taking", "takes", "get", "gets", "have", "has", "had",
+            "check", "find", "show", "give", "please", "prescribed", "prescription", "doctor",
+            "costs", "cost", "paying", "pay", "every", "month", "monthly", "daily", "for",
+            "and", "the", "of", "in", "on", "to", "with", "from", "what", "prices", "price",
+            "government", "schemes", "scheme", "my", "our", "father", "mother", "parents",
+            "family", "money", "saved", "save", "can", "be", "how", "much", "recipe", "food",
+            "bill", "medicine", "medicines", "generic", "substitute", "alternative",
         }
         q_nums = set(re.findall(r"\d+(?:\.\d+)?", cl_norm))
         q_words = [w for w in re.findall(r"[a-z]+", cl_norm) if w not in STOP_WORDS and (len(w) >= 2 or w in PHARMA_COMBO_MODIFIERS)]
@@ -737,8 +743,12 @@ class BachatSetuGraphEngine:
                 )
                 if sim < 0.74:
                     continue
+                b_mods = set(b_core_words[1:]) & PHARMA_COMBO_MODIFIERS
+                q_mods = set(q_words[1:]) & PHARMA_COMBO_MODIFIERS
+                if q_mods and not (q_mods <= b_mods):
+                    continue
                 extra_overlap = sum(1 for w in q_words[1:] if w in b_core_words)
-                extra_mods = len((set(b_core_words[1:]) & PHARMA_COMBO_MODIFIERS) - set(q_words[1:]))
+                extra_mods = len(b_mods - set(q_words[1:]))
                 psc = (
                     sim * 10.0
                     + extra_overlap * 4.0
@@ -908,9 +918,9 @@ class BachatSetuGraphEngine:
             if m_q:
                 explicit_qty = int(m_q.group(1))
             c_no_qty = QTY_EXPR_RE.sub(" ", c_strip)
-            # Strip conversational verbs/prepositions like "we are using", "what are the prices for", "30 tablets of"
+            # Strip conversational verbs/prepositions like "we buy", "I need", "my mother uses", "what are the prices for"
             c_no_qty = re.sub(
-                r"\b(?:what|are|is|the|prices?|for|of|we|using|taking|takes|he|she|they|my|father|mother|every|month|monthly|costs?|jan\s*aushad[hi]+|government|schemes?|from)\b",
+                r"\b(?:what|are|is|the|prices?|for|of|we|i|my|our|using|use|uses|used|buy|buying|bought|need|needs|want|wants|take|taking|takes|have|has|get|gets|check|find|show|give|please|prescribed|he|she|they|father|mother|parents|family|every|month|monthly|daily|costs?|paying|pay|jan\s*aushad[hi]+|government|schemes?|from|with|in)\b",
                 " ",
                 c_no_qty,
                 flags=re.IGNORECASE,

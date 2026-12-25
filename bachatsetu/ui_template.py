@@ -15,8 +15,18 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.0 · Save up to 80% on Family Medicine & Household Bills</title>
-<meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, nearby Kendra pharmacies, and state subsidy savings in your language.">
+<title>BachatSetu (बचत-सेतु) v2.1 · Save up to 80% on Family Medicine & Household Bills</title>
+<meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
+<meta property="og:description" content="Salt-exact PMBJP Jan Aushadhi generic prices across 253,973 Indian brands, 22,306 official PIN-code Kendra pharmacies & 4,693 state-locked myScheme subsidies · Powered by 7 Sarvam AI APIs + Samyama Graph.">
+<meta property="og:url" content="https://bachatsetu.azurewebsites.net/">
+<meta property="og:image" content="https://bachatsetu.azurewebsites.net/preview.gif">
+<meta property="og:video" content="https://bachatsetu.azurewebsites.net/demo.mp4">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BachatSetu (बचत-सेतु) · Salt-Verified Jan Aushadhi & State Subsidy Savings">
+<meta name="twitter:description" content="Snap or speak any Indian medicine bill in 11 languages — verified by Samyama Graph + Sarvam Prism with 0 unsafe dosage substitutions.">
+<meta name="twitter:image" content="https://bachatsetu.azurewebsites.net/preview.gif">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -884,6 +894,50 @@ function copyWhatsAppSummary() {
   navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('Copied bilingual WhatsApp summary to clipboard!'));
 }
 
+function downloadSavingsCsv() {
+  if (!LAST_ANALYSIS || !LAST_ANALYSIS.line_items) return;
+  const ks = (LAST_ANALYSIS.nearby_kendras && LAST_ANALYSIS.nearby_kendras.results) || [];
+  const nearStr = ks.length ? `${ks[0].code} (${ks[0].district} ${ks[0].pin})` : '';
+  const rows = [[
+    'Prescribed Brand', 'Active Salt Composition', 'Monthly Units', 'Verification Status',
+    'Brand Unit Price (INR)', 'Monthly Brand Cost (INR)', 'PMBJP Drug Code', 'PMBJP Generic Name',
+    'PMBJP Unit Price (INR)', 'Monthly PMBJP Cost (INR)', 'Monthly Savings (INR)',
+    'Annual Savings (INR)', 'Savings (%)', 'State', 'Nearest Jan Aushadhi Kendra'
+  ]];
+  (LAST_ANALYSIS.line_items || []).forEach(it => {
+    const B = it.brand || {};
+    const G = it.pmbjp_generic || {};
+    rows.push([
+      B.name || it.input_name || '',
+      B.salt_composition || '',
+      it.monthly_units ?? '',
+      it.status || '',
+      B.unit_price ?? '',
+      it.monthly_brand_inr ?? 0,
+      G.drug_code || 'SAFETY_GUARDED',
+      G.generic_name || it.safety_badge || '',
+      G.unit_price ?? '',
+      it.monthly_pmbjp_inr ?? 0,
+      it.monthly_savings_inr ?? 0,
+      it.annual_savings_inr ?? 0,
+      it.savings_pct ?? 0,
+      LAST_ANALYSIS.state || '',
+      nearStr
+    ]);
+  });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `bachatsetu_savings_${(LAST_ANALYSIS.state || 'india').toLowerCase().replace(/\s+/g, '_')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Downloaded verified family savings CSV!');
+}
+
 function renderAnalysisResults(data, extraHeaderHtml = '') {
   const area = document.getElementById('resultsArea');
   if (data.abstained) {
@@ -928,6 +982,9 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
         </button>
         <button class="btn-doc-note" onclick="copyWhatsAppSummary()">
           📲 Copy WhatsApp Card
+        </button>
+        <button class="btn-doc-note" onclick="downloadSavingsCsv()">
+          📥 Export CSV
         </button>
         <button class="btn-doc-note" onclick="window.print()">
           🖨️ Print / Save PDF
@@ -1372,7 +1429,22 @@ async function initApp() {
   `).join('');
 
   renderEvalModal();
-  loadPreset(0);
+  const params = new URLSearchParams(window.location.search);
+  let startIdx = 0;
+  const qp = params.get('preset');
+  if (qp !== null) {
+    if (/^\d+$/.test(qp) && BOOT.sample_bills[Number(qp)]) startIdx = Number(qp);
+    else {
+      const found = (BOOT.sample_bills || []).findIndex(b => b.sample_id === qp);
+      if (found >= 0) startIdx = found;
+    }
+  }
+  loadPreset(startIdx);
+  if (params.get('pin') || params.get('state')) {
+    if (params.get('pin')) document.getElementById('pinInput').value = params.get('pin').trim().slice(0, 6);
+    if (params.get('state')) document.getElementById('stateSelect').value = params.get('state').trim();
+    runBasketAnalysis(false);
+  }
 }
 initApp();
 </script>

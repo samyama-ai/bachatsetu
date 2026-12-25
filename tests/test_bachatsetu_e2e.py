@@ -246,6 +246,37 @@ def test_out_of_domain_query_cleanly_abstains_and_readonly_cypher_guard() -> Non
     assert rc.json()["ok"] is False
 
 
+def test_single_letter_combo_modifiers_never_drop_second_salt() -> None:
+    """Rosuvas F 20 (Rosuvastatin + Fenofibrate) must never collapse to single-salt Rosuvas 20,
+    and single-salt Telma 40 must never collapse to 2-salt Telma H."""
+    r = client.post(
+        "/api/analyze",
+        json={
+            "freeform_query": "We buy Rosuvaas F 20 30 tablets and Telma 40 30 tablets every month.",
+            "use_prism": False,
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    names = [it.get("brand", {}).get("name", "") for it in d["line_items"]]
+    salts = " | ".join(it.get("brand", {}).get("salt_composition", "").lower() for it in d["line_items"])
+    assert any("Rosuvas F 20" in n for n in names), names
+    assert "fenofibrate" in salts
+    assert any("Telma 40" in n for n in names), names
+    assert "hydrochlorothiazide" not in salts
+
+
+def test_static_media_endpoints_support_head_and_get() -> None:
+    for path, expected_ct in [
+        ("/demo.mp4", "video/mp4"),
+        ("/deck.pdf", "application/pdf"),
+        ("/preview.gif", "image/gif"),
+    ]:
+        rh = client.head(path)
+        assert rh.status_code == 200, (path, rh.status_code)
+        assert expected_ct in rh.headers.get("content-type", "")
+
+
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     source_files = [
         p for p in ROOT.rglob("*")

@@ -131,21 +131,21 @@ def index() -> HTMLResponse:
     return HTMLResponse(content=UI_HTML)
 
 
-@app.get("/demo.mp4")
+@app.api_route("/demo.mp4", methods=["GET", "HEAD"])
 def serve_demo_video():
     if not DEMO_VIDEO_PATH.exists():
         raise HTTPException(status_code=404, detail="Walkthrough video not yet generated.")
     return FileResponse(DEMO_VIDEO_PATH, media_type="video/mp4")
 
 
-@app.get("/preview.gif")
+@app.api_route("/preview.gif", methods=["GET", "HEAD"])
 def serve_preview_gif():
     if not DEMO_GIF_PATH.exists():
         raise HTTPException(status_code=404, detail="Preview GIF not yet generated.")
     return FileResponse(DEMO_GIF_PATH, media_type="image/gif")
 
 
-@app.get("/deck.pdf")
+@app.api_route("/deck.pdf", methods=["GET", "HEAD"])
 def serve_deck_pdf():
     if not DECK_PDF_PATH.exists():
         raise HTTPException(status_code=404, detail="Presentation deck PDF not yet generated.")
