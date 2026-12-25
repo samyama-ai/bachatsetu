@@ -298,6 +298,11 @@ def test_static_media_endpoints_support_head_and_get() -> None:
         assert rh.status_code == 200, (path, rh.status_code)
         assert expected_ct in rh.headers.get("content-type", "")
 
+    r_pdf = client.get("/sample_invoice.pdf")
+    assert r_pdf.status_code == 200
+    assert "application/pdf" in r_pdf.headers.get("content-type", "")
+    assert r_pdf.content.startswith(b"%PDF")
+
 
 def test_caregiver_voice_clone_consent_guardrail_enforcement() -> None:
     """Stateless Content Studio voice cloning must strictly reject any request without explicit self-voice consent."""

@@ -593,11 +593,14 @@ input:focus, select:focus, textarea:focus {
           <button class="btn-secondary" style="width:100%;padding:12px;margin-bottom:9px" onclick="document.getElementById('billFileInput').click()">
             📄 Upload Pharmacy Bill Photo (PNG/JPG) or PDF Invoice
           </button>
-          <button class="btn-secondary" style="width:100%;background:#FFF7ED;color:#C2410C;border-color:#FED7AA" onclick="generateAndScanSampleInvoice()">
-            ✨ Generate &amp; Live-Scan a Sample Printed Pharmacy Invoice Image
+          <button class="btn-secondary" style="width:100%;background:#FFF7ED;color:#C2410C;border-color:#FED7AA;margin-bottom:8px" onclick="generateAndScanSampleInvoice()">
+            ✨ 1-Click Photo Scan Demo (<b>Token Factory Gemma 4 Vision</b> · Pune PIN 411001)
+          </button>
+          <button class="btn-secondary" style="width:100%;background:#ECFDF5;color:#065F46;border-color:#A7F3D0" onclick="scanSamplePdfInvoice()">
+            📑 1-Click PDF Invoice Demo (<b>Sarvam Document AI</b> <code>/doc-ai/v1/job/parse</code> · Chennai PIN 600004)
           </button>
           <div style="font-size:11.5px;color:#64748B;margin-top:10px">
-            PDFs run <b>Sarvam Document AI</b> (<code>/doc-ai/v1/job/parse</code>); photos run <b>Token Factory Vision</b> (<code>gemma4</code>).
+            PDFs run <b>Sarvam Document AI</b> (<a href="/sample_invoice.pdf" target="_blank" rel="noopener" style="color:var(--brand)">preview sample PDF ↗</a>); photos run <b>Token Factory Vision</b> (<code>gemma4</code>).
           </div>
           <canvas id="sampleBillCanvas" width="760" height="440" style="display:none;width:100%;border:1px solid #CBD5E1;border-radius:10px;margin-top:10px"></canvas>
         </div>
@@ -1453,6 +1456,13 @@ function generateAndScanSampleInvoice() {
   cv.toBlob(blob => {
     if (blob) submitBillBlob(blob, 'pune_411001_pharmacy_invoice.png');
   }, 'image/png');
+}
+
+async function scanSamplePdfInvoice() {
+  document.getElementById('sampleBillCanvas').style.display = 'none';
+  const r = await fetch('/sample_invoice.pdf');
+  const blob = await r.blob();
+  await submitBillBlob(blob, 'chennai_600004_pharmacy_invoice.pdf');
 }
 
 function renderEvalModal() {
