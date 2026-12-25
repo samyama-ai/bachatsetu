@@ -141,6 +141,13 @@ class CypherReadRequest(BaseModel):
     query: str
 
 
+class SamvaadVerifyMedicineToolRequest(BaseModel):
+    medicine_query: str
+    state: str = "All India"
+    pin_code: str = ""
+    language_code: str = "hi-IN"
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     return HTMLResponse(content=UI_HTML)
@@ -225,6 +232,54 @@ def api_kendras(pin: str = "", state: str = "All India", q: str = "", limit: int
 def api_cypher(req: CypherReadRequest, request: Request) -> dict[str, Any]:
     _check_rate_limit(_client_ip(request))
     return engine.run_readonly_cypher(req.query)
+
+
+@app.post("/api/samvaad/verify-medicine")
+def api_samvaad_verify_medicine_tool(req: SamvaadVerifyMedicineToolRequest, request: Request) -> dict[str, Any]:
+    """Mid-call HTTPS API tool webhook for Sarvam Voice Agents (Samvaad) phone/web calling agents.
+
+    Returns concise, speakable variable bindings (`speakable_reply`, `monthly_brand_inr`,
+    `monthly_janaushadhi_inr`, `annual_savings_inr`, `nearest_kendra_code`, `nearest_kendra_address`)
+    ready to map directly into Samvaad output variables.
+    """
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    res = engine.analyze_basket(
+        freeform_query=req.medicine_query,
+        state=req.state,
+        pin_code=req.pin_code,
+        target_language=req.language_code,
+        use_prism=True,
+        include_doctor_note=False,
+        api_key_override=user_key,
+    )
+    if res.get("abstained"):
+        return {
+            "ok": True,
+            "abstained": True,
+            "speakable_reply": res.get("abstain_reason", ""),
+            "annual_savings_inr": 0,
+            "nearest_kendra_code": "",
+            "nearest_kendra_address": "",
+        }
+    totals = res.get("totals") or {}
+    kendras = (res.get("nearby_kendras") or {}).get("results") or []
+    first_k = kendras[0] if kendras else {}
+    return {
+        "ok": True,
+        "abstained": False,
+        "state": res.get("state", "All India"),
+        "pin_code": res.get("pin_code", ""),
+        "monthly_brand_inr": totals.get("monthly_brand_inr", 0),
+        "monthly_janaushadhi_inr": totals.get("monthly_pmbjp_inr", 0),
+        "annual_savings_inr": totals.get("annual_medicine_savings_inr", 0),
+        "savings_pct": totals.get("savings_pct", 0),
+        "verified_match_count": totals.get("verified_match_count", 0),
+        "safety_blocked_count": totals.get("safety_blocked_count", 0),
+        "nearest_kendra_code": first_k.get("code", ""),
+        "nearest_kendra_address": f"{first_k.get('address', '')}, {first_k.get('district', '')} {first_k.get('pin', '')}".strip(", "),
+        "speakable_reply": res.get("localized_summary") or res.get("english_summary", ""),
+    }
 
 
 @app.post("/api/analyze")

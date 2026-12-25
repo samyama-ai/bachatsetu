@@ -320,6 +320,27 @@ def test_caregiver_voice_clone_consent_guardrail_enforcement() -> None:
     assert "consent" in r.json()["error"].lower()
 
 
+def test_samvaad_mid_call_https_tool_webhook() -> None:
+    """Verify the mid-call HTTPS API tool endpoint returns clean speakable variable bindings."""
+    r = client.post(
+        "/api/samvaad/verify-medicine",
+        json={
+            "medicine_query": "Glycomet-GP 2 30 tablets and Telma 40 30 tablets",
+            "state": "Delhi",
+            "pin_code": "110001",
+            "language_code": "en-IN",
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["ok"] is True
+    assert d["abstained"] is False
+    assert d["verified_match_count"] == 2
+    assert d["annual_savings_inr"] > 5000
+    assert d["nearest_kendra_code"].startswith("PMBJK")
+    assert "Rupees" in d["speakable_reply"]
+
+
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     source_files = [
         p for p in ROOT.rglob("*")
