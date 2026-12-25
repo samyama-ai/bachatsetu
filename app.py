@@ -18,7 +18,6 @@ from __future__ import annotations
 import base64
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-import io
 import os
 from pathlib import Path
 import threading
@@ -26,7 +25,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from bachatsetu.graph_engine import (
@@ -42,6 +41,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 DEMO_VIDEO_PATH = ROOT_DIR / "extra" / "bachatsetu-walkthrough.mp4"
 DEMO_GIF_PATH = ROOT_DIR / "extra" / "bachatsetu-preview.gif"
 DECK_PDF_PATH = ROOT_DIR / "extra" / "BachatSetu_Sarvam_Hackathon_Deck.pdf"
+SAMPLE_PDF_PATH = ROOT_DIR / "extra" / "sample_chennai_600004_invoice.pdf"
 
 engine = BachatSetuGraphEngine()
 
@@ -73,8 +73,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.3.1 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
-    version="2.3.1",
+    title="BachatSetu (बचत-सेतु) v2.3.2 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
+    version="2.3.2",
     lifespan=_lifespan,
 )
 
@@ -167,33 +167,12 @@ def serve_deck_pdf():
     return FileResponse(DECK_PDF_PATH, media_type="application/pdf")
 
 
-@app.get("/sample_invoice.pdf")
-def serve_sample_invoice_pdf() -> Response:
-    """Dynamically render a clean printed Chennai PIN 600004 PDF pharmacy tax invoice for 1-click Sarvam Document AI testing."""
-    from PIL import Image, ImageDraw
-
-    img = Image.new("RGB", (920, 520), "#FFFDF9")
-    draw = ImageDraw.Draw(img)
-    draw.rectangle([(20, 20), (900, 500)], outline="#1E293B", width=2)
-    lines = [
-        "NEIGHBOURHOOD MEDICO & PHARMACY - MYLAPORE, CHENNAI, TAMIL NADU - PIN 600004",
-        "GSTIN: 33AABCN8821K1Z2   |   Date: 25-12-2026   |   Tax Invoice #TN-2026-8841",
-        "--------------------------------------------------------------------------------",
-        "1. Augmentin 625 Duo Tablet        Qty: 10 Tabs       Line Total: Rs. 223.00",
-        "2. Dolo 650 Tablet                 Qty: 15 Tabs       Line Total: Rs.  34.00",
-        "3. Thyronorm 50mcg Tablet          Qty: 30 Tabs       Line Total: Rs.  72.00",
-        "--------------------------------------------------------------------------------",
-        "TOTAL MONTHLY PHARMACY BILL PAID:                                 Rs. 329.00",
-    ]
-    for idx, ln in enumerate(lines):
-        draw.text((42, 46 + idx * 50), ln, fill="#0F172A")
-    buf = io.BytesIO()
-    img.save(buf, format="PDF", resolution=150.0)
-    return Response(
-        content=buf.getvalue(),
-        media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="chennai_600004_pharmacy_invoice.pdf"'},
-    )
+@app.api_route("/sample_invoice.pdf", methods=["GET", "HEAD"])
+def serve_sample_invoice_pdf():
+    """Serve pre-compiled vector Chennai PIN 600004 PDF pharmacy tax invoice for 1-click Sarvam Document AI testing."""
+    if not SAMPLE_PDF_PATH.exists():
+        raise HTTPException(status_code=404, detail="Sample PDF invoice not found.")
+    return FileResponse(SAMPLE_PDF_PATH, media_type="application/pdf")
 
 
 @app.get("/healthz")
@@ -202,7 +181,7 @@ def healthz() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "bachatsetu",
-        "version": "2.3.1",
+        "version": "2.3.2",
         "samyama_graph": st,
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
         "assets": {
