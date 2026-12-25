@@ -50,6 +50,20 @@ async def _lifespan(_app: FastAPI):
     def _bg_load() -> None:
         try:
             engine.ensure_loaded()
+            if not os.environ.get("PYTEST_CURRENT_TEST"):
+                engine._encode_query_384("warmup health insurance medicine solar subsidy")
+                if engine.sarvam.has_key():
+                    for p in SAMPLE_BILLS:
+                        engine.analyze_basket(
+                            items=p["items"],
+                            state=p["state"],
+                            pin_code=p.get("pin_code", ""),
+                            age=p["age"],
+                            gender=p["gender"],
+                            electricity_monthly_inr=p["electricity_monthly_inr"],
+                            target_language=p["language_code"],
+                            use_prism=True,
+                        )
         except Exception as exc:
             print(f"[warn] Deferred data load: {exc}")
 
