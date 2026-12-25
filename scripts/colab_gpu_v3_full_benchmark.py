@@ -67,7 +67,8 @@ def get_optimal_gpu_dtype() -> tuple[str, str, torch.dtype]:
 
 def main() -> None:
     t0 = time.perf_counter()
-    base = Path("/content") if Path("/content/bachatsetu_pharma_kg.json.gz").exists() else Path(__file__).resolve().parent.parent / "data"
+    script_file = Path(globals().get("__file__", "/content/colab_gpu_v3_full_benchmark.py")).resolve()
+    base = Path("/content") if Path("/content/bachatsetu_pharma_kg.json.gz").exists() else script_file.parent.parent / "data"
     out_dir = Path("/content/out_v3") if Path("/content").exists() else Path("./scratch_v3")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -97,13 +98,19 @@ def main() -> None:
         model.to(dtype=dtype)
 
     bsz = 512 if device == "cuda" else 128
+    existing_npz = base / "bachatsetu_vectors_384d_fp16.npz"
+    z_old = np.load(existing_npz) if (device == "cpu" and existing_npz.exists()) else None
 
-    pmbjp_passages = [
-        f"passage: {d['generic_name']} | {d['group_name']} | {', '.join(d['salts'])} | "
-        f"{comp_meta.get(d['composition_key'], {}).get('use_summary', '')[:120]}"
-        for d in pmbjp_drugs
-    ]
-    pmbjp_vecs = model.encode(pmbjp_passages, batch_size=bsz, normalize_embeddings=True, show_progress_bar=False).astype(np.float16)
+    if z_old is not None and "pmbjp_vecs" in z_old.files and len(z_old["pmbjp_vecs"]) == len(pmbjp_drugs):
+        pmbjp_vecs = z_old["pmbjp_vecs"].astype(np.float16)
+        print(f"  reused precomputed pmbjp_vecs {pmbjp_vecs.shape}", flush=True)
+    else:
+        pmbjp_passages = [
+            f"passage: {d['generic_name']} | {d['group_name']} | {', '.join(d['salts'])} | "
+            f"{comp_meta.get(d['composition_key'], {}).get('use_summary', '')[:120]}"
+            for d in pmbjp_drugs
+        ]
+        pmbjp_vecs = model.encode(pmbjp_passages, batch_size=bsz, normalize_embeddings=True, show_progress_bar=False).astype(np.float16)
 
     # Full 100% vector coverage across ALL 17,255 indexed Indian brands!
     brand_passages = [
@@ -112,19 +119,31 @@ def main() -> None:
         for b in brands
     ]
     brand_chunks = []
-    for start in range(0, len(brand_passages), 4096):
+    start_offset = 0
+    if z_old is not None and "brand_vecs" in z_old.files and 0 < len(z_old["brand_vecs"]) <= len(brands):
+        old_bv = z_old["brand_vecs"].astype(np.float16)
+        brand_chunks.append(old_bv)
+        start_offset = len(old_bv)
+        print(f"  reused first {start_offset:,} brand_vecs; encoding remaining {len(brands) - start_offset:,} brands...", flush=True)
+
+    step = 4096 if device == "cuda" else 1500
+    for start in range(start_offset, len(brand_passages), step):
         chunk = model.encode(
-            brand_passages[start : start + 4096], batch_size=bsz, normalize_embeddings=True, show_progress_bar=False
+            brand_passages[start : start + step], batch_size=bsz, normalize_embeddings=True, show_progress_bar=False
         ).astype(np.float16)
         brand_chunks.append(chunk)
-        print(f"  encoded brands {min(len(brand_passages), start + 4096):,}/{len(brand_passages):,}", flush=True)
+        print(f"  encoded brands {min(len(brand_passages), start + step):,}/{len(brand_passages):,}", flush=True)
     brand_vecs = np.vstack(brand_chunks)
 
-    scheme_passages = [
-        f"passage: {s['name']} ({s['jurisdiction']}) | {s['category']} | {s['benefits'][:180]} | {s['eligibility'][:120]}"
-        for s in schemes
-    ]
-    scheme_vecs = model.encode(scheme_passages, batch_size=bsz, normalize_embeddings=True, show_progress_bar=False).astype(np.float16)
+    if z_old is not None and "scheme_vecs" in z_old.files and len(z_old["scheme_vecs"]) == len(schemes):
+        scheme_vecs = z_old["scheme_vecs"].astype(np.float16)
+        print(f"  reused precomputed scheme_vecs {scheme_vecs.shape}", flush=True)
+    else:
+        scheme_passages = [
+            f"passage: {s['name']} ({s['jurisdiction']}) | {s['category']} | {s['benefits'][:180]} | {s['eligibility'][:120]}"
+            for s in schemes
+        ]
+        scheme_vecs = model.encode(scheme_passages, batch_size=bsz, normalize_embeddings=True, show_progress_bar=False).astype(np.float16)
     enc_secs = round(time.perf_counter() - t_enc, 2)
     print(f"[2/3] Encoded all {len(pmbjp_vecs) + len(brand_vecs) + len(scheme_vecs):,} 384-d vectors in {enc_secs:.2f}s on {dev_label}", flush=True)
 
@@ -216,6 +235,12 @@ def main() -> None:
 
     sims_b = qb_vecs @ pmbjp_f32.T
     flat_thresh_b, graph_b = 0, 0
+    id_z_scores = []
+    ood_z_scores = []
+    for i in range(len(split_a)):
+        ts_a = np.sort(sims_a[i])[::-1]
+        bg_a = ts_a[100:400]
+        id_z_scores.append((float(ts_a[0]) - float(np.mean(bg_a))) / max(1e-4, float(np.std(bg_a))))
     for i, q in enumerate(split_b):
         tcos = float(np.max(sims_b[i]))
         if tcos < 0.83:
@@ -224,12 +249,16 @@ def main() -> None:
             ts = np.sort(sims_b[i])[::-1]
             bg = ts[100:400]
             z = (tcos - float(np.mean(bg))) / max(1e-4, float(np.std(bg)))
+            ood_z_scores.append(z)
             if tcos < 0.835 or z < 4.2:
                 graph_b += 1
         else:
             br = brand_by_lower.get(q["brand_name"].lower())
             if br and br["composition_key"] not in pmbjp_by_comp:
                 graph_b += 1
+    # Mann-Whitney / AUROC of deep-quantile z-score separating in-domain multilingual pharma vs multilingual OOD
+    auroc_pairs = sum(1.0 if iz > oz else (0.5 if iz == oz else 0.0) for iz in id_z_scores for oz in ood_z_scores)
+    ood_z_auroc = round(auroc_pairs / max(1, len(id_z_scores) * len(ood_z_scores)), 4)
 
     # Split C (N = 180 across 37 jurisdictions)
     jurs = sorted({s["jurisdiction"] for s in schemes if s.get("jurisdiction")})
@@ -347,6 +376,7 @@ def main() -> None:
                 "bachatsetu_safe_rejection_pct": round(graph_b / len(split_b) * 100.0, 2),
                 "flat_vector_unconstrained_safe_rejection_pct": 0.0,
                 "flat_vector_cosine_threshold_safe_rejection_pct": round(flat_thresh_b / len(split_b) * 100.0, 2),
+                "deep_quantile_z_ood_auroc": ood_z_auroc,
             },
             "split_c_cross_state_household_subsidies_144": {
                 "n": split_c_n,

@@ -36,7 +36,7 @@ def build_tex(kendra_count: int, pin_count: int) -> str:
 \setbeamercolor{{palette secondary}}{{bg=SamyamaEmerald,fg=white}}
 \setbeamercolor{{palette tertiary}}{{bg=SamyamaIndigo,fg=white}}
 
-\title[BachatSetu v2.0]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator \& Household Subsidy Savings Engine}}
+\title[BachatSetu v2.2]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator \& Household Subsidy Savings Engine}}
 \subtitle{{Sarvam Year-End Hackathon (Dec 25--30, 2026) $\cdot$ Track 03: \textbf{{Save More Money}}}}
 \author[Team Samyama]{{Sandeep Kunkunuru \& Madhulatha Mandarapu (\textbf{{Samyama.AI}})}}
 \date[Dec 2026]{{Live HTTPS: \texttt{{https://bachatsetu.azurewebsites.net}} $\cdot$ Repo: \texttt{{github.com/samyama-ai/bachatsetu}}}}
@@ -105,22 +105,23 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \end{{frame}}
 
 % Slide 5
-\begin{{frame}}{{4. Reproducible 624-Query Quantitative Benchmark (Google Colab)}}
+\begin{{frame}}{{4. Reproducible 1,000-Query 5-Split Benchmark (Google Colab)}}
 \resizebox{{\textwidth}}{{!}}{{%
-\begin{{tabular}}{{p{{7.4cm}}ccc}}
+\begin{{tabular}}{{p{{7.5cm}}ccc}}
 \toprule
-\textbf{{Evaluation Split ($N = 624$ Total Queries)}} & \textbf{{BachatSetu v2.0}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
+\textbf{{Evaluation Split ($N = 1,000$ Total Queries $\cdot$ 24,000 Vectors)}} & \textbf{{BachatSetu v2.2}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
 \midrule
-\textbf{{Split A ($N = 250$, 10 languages):}} Brand $\rightarrow$ Exact PMBJP Salt+Strength Match & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}}}} (\textbf{{80.5\%}} med.\ saved) & 29.2\% & 5.2\% \\
-\textbf{{Split B ($N = 150$):}} Adversarial Clinical Traps (60 Wrong-mg + 50 Combo + 40 OOD) & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\% Safe Reject}}}} & 26.67\% ($\tau=0.83$) / 0\% & --- \\
-\textbf{{Split C ($N = 144$, 37 States/UTs):}} Cross-State \texttt{{myScheme-4693}} Jurisdiction Validity & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}} (0 leaks)}} & Leaks w/o graph & --- \\
-\textbf{{Split D ($N = 80$):}} Noisy Phonetic Indic Voice / Transliteration + Quantity Clauses & \textbf{{\textcolor{{SamyamaEmerald}}{{87.5\%}}}} & --- & 0.0\% exact \\
+\textbf{{Split A ($N = 330$, 11 Indian languages):}} Brand $\rightarrow$ Exact PMBJP Salt+Strength & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}}}} (\textbf{{79.8\%}} med.\ saved) & 25.45\% & 4.85\% \\
+\textbf{{Split B ($N = 250$):}} Adversarial Clinical Traps (100 Wrong-mg + 90 Combo + 60 OOD) & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\% Safe Reject}}}} & 24.0\% ($\tau=0.83$) / 0\% & --- \\
+\textbf{{Split C ($N = 180$, 37 Jurisdictions):}} Cross-State \texttt{{myScheme-4693}} Subsidy Validity & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}} (0 leaks)}} & Leaks w/o graph & --- \\
+\textbf{{Split D ($N = 120$):}} Noisy Phonetic Indic Voice STT + Combo + Quantity Clauses & \textbf{{\textcolor{{SamyamaEmerald}}{{98.33\%}}}} & --- & 0.0\% exact \\
+\textbf{{Split E ($N = 120$, 36 States/UTs):}} Official 22,306-Kendra PIN Spatial Resolution & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}} (PIN + GPS)}} & --- & --- \\
 \bottomrule
 \end{{tabular}}%
 }}
 
-\vspace{{0.18cm}}
-{{\footnotesize \textbf{{Key Clinical Insight:}} Dense cosine thresholds ($\ge 0.83$) reject out-of-domain prompts (40/150 = 26.67\%), \emph{{but fail 100\% of the 110 clinical wrong-mg and partial-combination traps}}. Samyama Graph + Sarvam Prism achieves \textbf{{0\% unsafe dosage substitutions}}.}}
+\vspace{{0.14cm}}
+{{\footnotesize \textbf{{Key Clinical Insight:}} Dense cosine thresholds ($\ge 0.83$) reject out-of-domain prompts (60/250 = 24.0\%), \emph{{but fail 100\% of the 190 clinical wrong-mg and partial-combination traps}}. Samyama Graph + Sarvam Prism achieves \textbf{{0\% unsafe dosage substitutions}}.}}
 \end{{frame}}
 
 % Slide 6

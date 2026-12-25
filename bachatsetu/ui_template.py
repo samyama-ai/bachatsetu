@@ -15,7 +15,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.1 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.2 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
@@ -521,7 +521,7 @@ input:focus, select:focus, textarea:focus {
     <div class="nav-pills">
       <button class="nav-btn active" onclick="openModal(null)"><span class="status-dot"></span>Calculator</button>
       <button class="nav-btn" onclick="openModal('videoModal')">🎬 Walkthrough &amp; Deck</button>
-      <button class="nav-btn" onclick="openModal('evalModal')">📊 624-Query Benchmark</button>
+      <button class="nav-btn" onclick="openModal('evalModal')">📊 1,000-Query Benchmark</button>
       <button class="nav-btn" onclick="openModal('guideModal')">❓ Guide &amp; Safety FAQ</button>
       <button class="nav-btn" onclick="openModal('keyModal')">🔑 API Key (<span id="keyStatusLabel">Server Live</span>)</button>
     </div>
@@ -666,7 +666,7 @@ input:focus, select:focus, textarea:focus {
 <div class="modal-backdrop" id="evalModal" onclick="if(event.target===this)openModal(null)">
   <div class="modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h2 style="margin:0;font-size:19px">📊 624-Query Clinical Safety, Phonetic Voice &amp; Jurisdiction Benchmark</h2>
+      <h2 style="margin:0;font-size:19px">📊 1,000-Query 5-Split Clinical Safety, 11-Language, Phonetic Voice &amp; PIN Benchmark</h2>
       <button class="rm-btn" onclick="openModal(null)">✕</button>
     </div>
     <div id="evalModalContent"></div>
@@ -1333,11 +1333,12 @@ function renderEvalModal() {
   const S = B.split_b_adversarial_clinical_safety_traps_150 || {};
   const C = B.split_c_cross_state_household_subsidies_144 || {};
   const D = B.split_d_noisy_phonetic_voice_stt_80 || {};
+  const E = B.split_e_spatial_pin_kendra_locator_120 || {};
   const SG = (BOOT && BOOT.samyama_graph) || {};
   document.getElementById('evalModalContent').innerHTML = `
     <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:11px 14px;font-size:12.5px;margin-bottom:12px">
       <b>Live Graph Runtime:</b> <code>${esc(SG.engine || 'Samyama Graph v1.18.0')}</code> (${esc(SG.version || '1.18.0')}) ·
-      <b>${(SG.pharma_brands_indexed || 0).toLocaleString('en-IN')}</b> Brands ·
+      <b>${(SG.pharma_brands_indexed || 0).toLocaleString('en-IN')}</b> Brands (100% Dense-Indexed) ·
       <b>${(SG.pmbjp_drugs_indexed || 0).toLocaleString('en-IN')}</b> PMBJP Generics ·
       <b>${(SG.pmbjp_kendras_indexed || 0).toLocaleString('en-IN')}</b> Govt Stores ·
       <b>${(SG.myscheme_subsidies_indexed || 0).toLocaleString('en-IN')}</b> Subsidies
@@ -1345,31 +1346,36 @@ function renderEvalModal() {
     <table class="eval-table">
       <thead>
         <tr>
-          <th>Evaluation Benchmark Split (Total N = ${B.total_queries || 624})</th>
-          <th>BachatSetu v2.0 (Samyama Graph + Sarvam)</th>
+          <th>Evaluation Benchmark Split (Total N = ${(B.total_queries || 1000).toLocaleString('en-IN')})</th>
+          <th>BachatSetu v2.2 (Samyama Graph + Sarvam)</th>
           <th>Dense Vector / Baseline</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><b>Split A (N = ${A.n || 250}):</b> Multilingual Brand → Exact PMBJP Salt+Strength Match (10 languages)</td>
-          <td style="color:var(--emerald);font-weight:800">${A.bachatsetu_graph_exact_acc_pct ?? '100.0'}% (Median ${A.median_verified_unit_savings_pct ?? '80.5'}% ₹ saved)</td>
-          <td>${A.flat_dense_vector_exact_acc_pct ?? '29.2'}% Dense / ${A.lexical_token_search_exact_acc_pct ?? '5.2'}% Lexical</td>
+          <td><b>Split A (N = ${A.n || 330}):</b> Multilingual Brand → Exact PMBJP Salt+Strength Match (${A.languages_tested || 11} Indian languages)</td>
+          <td style="color:var(--emerald);font-weight:800">${A.bachatsetu_graph_exact_acc_pct ?? '100.0'}% (Median ${A.median_verified_unit_savings_pct ?? '79.8'}% ₹ saved)</td>
+          <td>${A.flat_dense_vector_exact_acc_pct ?? '25.45'}% Dense / ${A.lexical_token_search_exact_acc_pct ?? '4.85'}% Lexical</td>
         </tr>
         <tr>
-          <td><b>Split B (N = ${S.n || 150}):</b> Adversarial Clinical Safety Traps (60 Wrong-mg + 50 Combo + 40 OOD)</td>
+          <td><b>Split B (N = ${S.n || 250}):</b> Adversarial Clinical Safety Traps (${S.strength_mismatch_traps || 100} Wrong-mg + ${S.combination_mismatch_traps || 90} Combo + ${S.out_of_domain_traps || 60} OOD)</td>
           <td style="color:var(--emerald);font-weight:800">${S.bachatsetu_safe_rejection_pct ?? '100.0'}% Safe Rejection</td>
-          <td>${S.flat_vector_cosine_threshold_safe_rejection_pct ?? '26.67'}% (thresholded) / 0% (raw)</td>
+          <td>${S.flat_vector_cosine_threshold_safe_rejection_pct ?? '24.0'}% (thresholded) / 0% (raw)</td>
         </tr>
         <tr>
-          <td><b>Split C (N = ${C.n || 144}):</b> Cross-State <code>myScheme-4693</code> Subsidy Jurisdiction Validity (37 States/UTs)</td>
+          <td><b>Split C (N = ${C.n || 180}):</b> Cross-State <code>myScheme-4693</code> Subsidy Jurisdiction Validity (37 Jurisdictions)</td>
           <td style="color:var(--emerald);font-weight:800">${C.bachatsetu_state_validity_pct ?? '100.0'}% (0 Cross-State Leaks)</td>
           <td>Leaks without <code>:APPLICABLE_IN</code></td>
         </tr>
         <tr>
-          <td><b>Split D (N = ${D.n || 80}):</b> Noisy Phonetic Indic Voice / Transliteration + Quantity Clauses</td>
-          <td style="color:var(--emerald);font-weight:800">${D.bachatsetu_phonetic_strength_locked_acc_pct ?? '87.5'}% Phonetic + Strength-Locked</td>
+          <td><b>Split D (N = ${D.n || 120}):</b> Noisy Phonetic Indic Voice STT + Single-Letter Combo + Pack Quantities</td>
+          <td style="color:var(--emerald);font-weight:800">${D.bachatsetu_phonetic_strength_locked_acc_pct ?? '98.33'}% Phonetic + Strength-Locked</td>
           <td>${D.naive_exact_string_acc_pct ?? '0.0'}% Exact String</td>
+        </tr>
+        <tr>
+          <td><b>Split E (N = ${E.n || 120}):</b> Official 22,306-Kendra 6-Digit PIN Spatial Store Resolution (36 States/UTs)</td>
+          <td style="color:var(--emerald);font-weight:800">${E.bachatsetu_exact_pin_resolution_pct ?? '100.0'}% Exact PIN + GPS Maps</td>
+          <td>No store locator in chatbots</td>
         </tr>
       </tbody>
     </table>

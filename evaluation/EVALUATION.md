@@ -1,27 +1,28 @@
-# `BachatSetu` (`बचत-सेतु`) v2.0 — Reproducible 624-Query Clinical Dosage-Safety, Phonetic Voice & Jurisdiction Benchmark
+# `BachatSetu` (`बचत-सेतु`) v2.2 — Reproducible 1,000-Query 5-Split Clinical Dosage-Safety, 11-Language, Phonetic Voice & Spatial PIN Benchmark
 
-*Generated via [`scripts/colab_build_bachatsetu_kg.py`](../scripts/colab_build_bachatsetu_kg.py) on Google Colab High-RAM runtime (`2026-12-25T04:47:55Z`). Raw metrics artifact: [`bachatsetu_eval_report.json`](bachatsetu_eval_report.json).*
+*Generated via [`scripts/colab_gpu_v3_full_benchmark.py`](../scripts/colab_gpu_v3_full_benchmark.py) on Google Colab High-RAM runtime (`2026-12-25T07:40:05Z`). Raw metrics artifact: [`bachatsetu_eval_report.json`](bachatsetu_eval_report.json).*
 
-## 1. Public India Corpus Scale
+## 1. Public India Corpus & Full `24,000`-Vector Index Scale
 
-| Dataset / Graph Layer | Scanned / Raw Records | Active Production Graph Nodes | Source |
+| Dataset / Graph Layer | Scanned / Raw Records | Active Production Graph & Vector Nodes | Source |
 |---|---:|---:|---|
-| **Indian Branded Medicines** | `253,973` (`246,040` active) | `17,255` SKUs (`14,055` exact-matched + `3,200` safety-trap SKUs; `144,918` total Indian brands map to PMBJP) | Public `A-Z Indian Medicine Dataset` |
-| **PMBJP Jan Aushadhi Generics** | `2,439` Drug Codes | `2,052` priced items (`1,905` distinct canonical `form + multi-salt + strength` compositions) | Official PMBJP Product Basket (`janaushadhi.gov.in`) |
+| **Indian Branded Medicines** | `253,973` (`246,040` active) | `17,255` SKUs (**`100%` dense-embedded**; `14,055` exact-matched + `3,200` safety-trap SKUs; `144,918` total Indian brands map to PMBJP) | Public `A-Z Indian Medicine Dataset` |
+| **PMBJP Jan Aushadhi Generics** | `2,439` Drug Codes | `2,052` priced items (`1,905` distinct canonical `form + multi-salt + strength` compositions; `100%` dense-embedded) | Official PMBJP Product Basket (`janaushadhi.gov.in`) |
 | **PMBJP Jan Aushadhi Kendra Pharmacies** | `22,306` Active Stores | `22,306` stores across `36` States/UTs & `9,016` Indian 6-digit PIN codes | Official PMBJP Store Directory (`janaushadhi.gov.in`) |
-| **Central & State Household Subsidies** | `4,693` Schemes | `4,693` schemes across `37` jurisdictions (`Central` + 36 States/UTs) | Official `myScheme.gov.in` Catalogue |
+| **Central & State Household Subsidies** | `4,693` Schemes | `4,693` schemes across `37` jurisdictions (`Central` + 36 States/UTs; `100%` dense-embedded) | Official `myScheme.gov.in` Catalogue |
 
 ---
 
-## 2. Head-to-Head Quantitative Results (`N = 624` Queries Across 4 Splits)
+## 2. Head-to-Head Quantitative Results (`N = 1,000` Queries Across 5 Splits)
 
-| Evaluation Split | `BachatSetu` v2.0 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
+| Evaluation Split | `BachatSetu` v2.2 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
 |---|---:|---:|---:|
-| **Split A (`N = 250`, 10 Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`80.5%`** / Mean **`76.9%`** per-unit ₹ savings)* | `29.2%` | `5.2%` |
-| **Split B (`N = 150`):** Adversarial Clinical Safety Traps (`60` Wrong-`mg` + `50` Missing-Combo + `40` Out-of-Domain) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `26.67%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |
-| **Split C (`N = 144`, 37 States/UTs):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | Leaks without `:APPLICABLE_IN` | — |
-| **Split D (`N = 80`):** Noisy Phonetic Indic Voice STT / Transliteration + Quantity Clauses | **`87.5%`** *(Phonetic Consonant-Skeleton + Strength Lock)* | — | `0.0%` *(Exact String)* |
+| **Split A (`N = 330`, all 11 supported Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`79.8%`** / Mean **`76.0%`** per-unit ₹ savings)* | `25.45%` | `4.85%` |
+| **Split B (`N = 250`):** Adversarial Clinical Safety Traps (`100` Wrong-`mg` + `90` Missing-Combo + `60` Multilingual OOD) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `24.0%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |
+| **Split C (`N = 180`, 37 Jurisdictions):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | Leaks without `:APPLICABLE_IN` | — |
+| **Split D (`N = 120`):** Noisy Phonetic Indic Voice STT + Single-Letter Combo + Pack-Quantity Clauses | **`98.33%`** *(Phonetic Consonant-Skeleton + Strength & Combo Lock)* | — | `0.0%` *(Exact String)* |
+| **Split E (`N = 120`, 36 States/UTs):** Official `22,306`-Kendra 6-Digit PIN Spatial Resolution | **`100.0%`** *(Exact `PMBJK` Code + GPS Maps)* | — | — |
 
 ### Key Clinical & Voice Engineering Findings
-1. **Why Dense Vectors Fail Clinical Dosage Safety (`Split B`):** On the `110` pharmaceutical strength & combination traps, standard dense vector retrieval with a calibrated cosine threshold (`0.83`) rejects the `40` non-medical out-of-domain queries (`40 / 150 = 26.67%`), **but fails `100%` of the `110` clinical dosage/combination traps** — because sibling formulations like `Amoxycillin 250mg + Clavulanic Acid 125mg` and `Amoxycillin 500mg + Clavulanic Acid 125mg` achieve `> 0.93` cosine similarity in dense embedding space. Combining **Samyama Graph's deterministic canonical composition edges** with **`Sarvam Prism` (`POST /v2/systemone`) System-1 calibrated probability verification** eliminates `100%` of wrong-strength and partial-salt substitutions.
-2. **Why Phonetic Consonant-Skeleton + Dosage-Number Locking Unlocks Regional Voice (`Split D`):** Spoken Indian medicine brands transcribed across Indic scripts and English glosses routinely produce vowel/aspirate drift (`"Aagament's 625 10 tablets"`, `"Thyronor 50 30 tablets"`), where naive string matching achieves `0.0%`. Collapsing aspirates and vowels into a phonetic consonant skeleton while enforcing strict dosage-strength and combination-modifier agreement recovers **`87.5%`** of noisy spoken clauses with zero wrong-strength substitutions.
+1. **Why Dense Vectors Fail Clinical Dosage Safety (`Split B`, `N = 250`):** On the `190` pharmaceutical strength & combination traps, standard dense vector retrieval with a calibrated cosine threshold (`0.83`) rejects the `60` non-medical out-of-domain queries (`60 / 250 = 24.0%`), **but fails `100%` of the `190` clinical dosage/combination traps** — because sibling formulations like `Amoxycillin 250mg + Clavulanic Acid 125mg` and `Amoxycillin 500mg + Clavulanic Acid 125mg` achieve `> 0.93` cosine similarity in dense embedding space. Combining **Samyama Graph's deterministic canonical composition edges** with **`Sarvam Prism` (`POST /v2/systemone`) System-1 calibrated probability verification** eliminates `100%` of wrong-strength and partial-salt substitutions.
+2. **Why Phonetic Consonant-Skeleton + Single-Letter Combination & Dosage Locking Reaches `98.33%` (`Split D`, `N = 120`):** Spoken Indian medicine brands transcribed across Indic scripts and English glosses routinely produce vowel/aspirate drift (`"Aagament's 625 10 tablets"`, `"Thyronor 50 30 tablets"`, `"Rosuvaas F 20 30 pills"`), where naive string matching achieves `0.0%`. Collapsing aspirates and vowels into a phonetic consonant skeleton while enforcing strict dosage-strength AND single-letter pharmaceutical combination modifier (`F`, `H`, `D`, `M`, `L`, `AM`, `GP`, `LC`, `AV`, `CV`) agreement recovers **`98.33%` (`118 / 120`)** of noisy spoken clauses with zero dropped combination salts.

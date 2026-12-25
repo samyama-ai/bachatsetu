@@ -183,12 +183,12 @@ async def capture_scenes(app_url: str, frames_dir: Path) -> int:
             await asyncio.sleep(3.2)
             write_repeated_frame(await snap(), 75)
 
-            # SCENE 5: 624-Query 4-Split Colab Benchmark & 7-Product Sarvam Stack Modal
+            # SCENE 5: 1,000-Query 5-Split Colab Benchmark & 7-Product Sarvam Stack Modal
             await cdp_send(ws, mid, "Runtime.evaluate", {"expression": "openModal('evalModal')"})
             mid += 1
             await set_banner(
-                "Scene 5/5 · Reproducible 624-Query Benchmark & 7-Product Sarvam Stack",
-                "100% Exact Salt+Strength · 100% Trap Rejection · 100% State Validity · 22,306 Official PMBJP Kendras"
+                "Scene 5/5 · Reproducible 1,000-Query 5-Split Benchmark & 24,000 Dense Vectors",
+                "100% Exact Salt+Strength · 100% Trap Rejection · 98.33% Phonetic Voice · 22,306 Official PMBJP Kendras"
             )
             await asyncio.sleep(0.5)
             write_repeated_frame(await snap(), 90)

@@ -72,16 +72,17 @@ flowchart LR
 
 ---
 
-## Quantitative Benchmark (`N = 624` Queries · Reproducible 4-Split Evaluation)
+## Quantitative Benchmark (`N = 1,000` Queries · Reproducible 5-Split Google Colab Evaluation)
 
-Full benchmark pipeline: [`scripts/colab_build_bachatsetu_kg.py`](scripts/colab_build_bachatsetu_kg.py) $\to$ [`evaluation/EVALUATION.md`](evaluation/EVALUATION.md) & [`evaluation/bachatsetu_eval_report.json`](evaluation/bachatsetu_eval_report.json).
+Full benchmark pipeline: [`scripts/colab_gpu_v3_full_benchmark.py`](scripts/colab_gpu_v3_full_benchmark.py) $\to$ [`evaluation/EVALUATION.md`](evaluation/EVALUATION.md) & [`evaluation/bachatsetu_eval_report.json`](evaluation/bachatsetu_eval_report.json) (`24,000` `384-d` `float16` vectors covering **100%** of all `17,255` indexed Indian brands + `2,052` PMBJP generics + `4,693` `myScheme` subsidies).
 
-| Evaluation Split | `BachatSetu` v2.0 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
+| Evaluation Split | `BachatSetu` v2.2 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
 |---|---:|---:|---:|
-| **Split A (`N = 250`, 10 Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`80.5%`** / Mean **`76.9%`** per-unit ₹ saved)* | `29.2%` | `5.2%` |
-| **Split B (`N = 150`):** Adversarial Clinical Safety Traps (`60` Wrong-`mg` + `50` Missing-Combo + `40` Out-of-Domain) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `26.67%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |
-| **Split C (`N = 144`, 37 States/UTs):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | Leaks without `:APPLICABLE_IN` | — |
-| **Split D (`N = 80`):** Noisy Phonetic Indic Voice STT / Transliteration + Quantity Clauses | **`87.5%`** *(Phonetic Consonant-Skeleton + Strength Lock)* | — | `0.0%` *(Exact String)* |
+| **Split A (`N = 330`, all 11 supported Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`79.8%`** / Mean **`76.0%`** per-unit ₹ saved)* | `25.45%` | `4.85%` |
+| **Split B (`N = 250`):** Adversarial Clinical Safety Traps (`100` Wrong-`mg` + `90` Missing-Combo + `60` Multilingual OOD) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `24.0%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |
+| **Split C (`N = 180`, 37 Jurisdictions):** Cross-State `myScheme-4693` Subsidy Jurisdiction Validity | **`100.0%`** *(`0` cross-state leaks)* | Leaks without `:APPLICABLE_IN` | — |
+| **Split D (`N = 120`):** Noisy Phonetic Indic Voice STT + Single-Letter Combo + Pack-Quantity Clauses | **`98.33%`** *(Phonetic Consonant-Skeleton + Strength & Combo Lock)* | — | `0.0%` *(Exact String)* |
+| **Split E (`N = 120`, 36 States/UTs):** Official `22,306`-Kendra 6-Digit PIN Spatial Resolution | **`100.0%`** *(Exact `PMBJK` Code + GPS Maps)* | — | — |
 
 ---
 

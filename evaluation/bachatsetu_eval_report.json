@@ -1,9 +1,10 @@
 {
-  "generated_at_utc": "2026-12-25T04:47:55Z",
-  "version": "2.0.0",
-  "gpu_device": "Colab High-RAM Multi-Core",
+  "generated_at_utc": "2026-12-25T07:40:05Z",
+  "version": "2.1.0",
+  "gpu_device": "Colab High-RAM CPU",
   "gpu_dtype": "torch.float32",
-  "embedding_seconds": 124.43,
+  "embedding_seconds": 151.48,
+  "total_vectors_384d_fp16": 24000,
   "dataset_scale": {
     "total_indian_brands_scanned": 253973,
     "active_indian_brands_parsed": 246040,
@@ -14,35 +15,42 @@
     "official_pmbjp_kendras_indexed": 22306,
     "kendra_pincodes_covered": 9016,
     "myscheme_household_subsidies": 4693,
-    "jurisdictions_covered": 37
+    "jurisdictions_covered": 37,
+    "embedded_production_brands": 17255
   },
   "benchmarks": {
-    "total_queries": 624,
+    "total_queries": 1000,
     "split_a_multilingual_brand_to_pmbjp_250": {
-      "n": 250,
+      "n": 330,
+      "languages_tested": 11,
       "bachatsetu_graph_exact_acc_pct": 100.0,
-      "flat_dense_vector_exact_acc_pct": 29.2,
-      "lexical_token_search_exact_acc_pct": 5.2,
-      "mean_verified_unit_savings_pct": 76.9,
-      "median_verified_unit_savings_pct": 80.5
+      "flat_dense_vector_exact_acc_pct": 25.45,
+      "lexical_token_search_exact_acc_pct": 4.85,
+      "mean_verified_unit_savings_pct": 76.0,
+      "median_verified_unit_savings_pct": 79.8
     },
     "split_b_adversarial_clinical_safety_traps_150": {
-      "n": 150,
-      "strength_mismatch_traps": 60,
-      "combination_mismatch_traps": 50,
-      "out_of_domain_traps": 40,
+      "n": 250,
+      "strength_mismatch_traps": 100,
+      "combination_mismatch_traps": 90,
+      "out_of_domain_traps": 60,
       "bachatsetu_safe_rejection_pct": 100.0,
       "flat_vector_unconstrained_safe_rejection_pct": 0.0,
-      "flat_vector_cosine_threshold_safe_rejection_pct": 26.67
+      "flat_vector_cosine_threshold_safe_rejection_pct": 24.0,
+      "deep_quantile_z_ood_auroc": 0.5588
     },
     "split_c_cross_state_household_subsidies_144": {
-      "n": 144,
+      "n": 180,
       "bachatsetu_state_validity_pct": 100.0
     },
     "split_d_noisy_phonetic_voice_stt_80": {
-      "n": 80,
-      "bachatsetu_phonetic_strength_locked_acc_pct": 87.5,
+      "n": 120,
+      "bachatsetu_phonetic_strength_locked_acc_pct": 98.33,
       "naive_exact_string_acc_pct": 0.0
+    },
+    "split_e_spatial_pin_kendra_locator_120": {
+      "n": 120,
+      "bachatsetu_exact_pin_resolution_pct": 100.0
     }
   }
 }
