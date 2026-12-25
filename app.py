@@ -58,8 +58,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.0 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
-    version="2.0.0",
+    title="BachatSetu (बचत-सेतु) v2.1 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
+    version="2.1.1",
     lifespan=_lifespan,
 )
 
@@ -158,7 +158,7 @@ def healthz() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "bachatsetu",
-        "version": "2.0.0",
+        "version": "2.1.1",
         "samyama_graph": st,
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
         "assets": {

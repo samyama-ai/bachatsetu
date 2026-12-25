@@ -17,6 +17,7 @@ Architecture:
 from __future__ import annotations
 
 from collections import defaultdict
+import concurrent.futures
 import difflib
 import gzip
 import json
@@ -165,6 +166,23 @@ PHARMA_COMBO_MODIFIERS = {
     "h", "d", "m", "f", "l", "a", "c", "v", "mv", "beta", "at", "ch", "ln",
     "nt", "me", "rd", "ls", "it", "tg", "ez", "oz", "tz", "lb", "az",
 }
+
+
+def _personalize_use_summary(raw_desc: str, brand_display: str) -> str:
+    """Replace representative composition brand subject in dataset descriptions with the queried brand name."""
+    if not raw_desc:
+        return ""
+    m = re.match(
+        r"^([A-Z][A-Za-z0-9\-\s/().+%]{1,48}?)\s+(is\b|contains\b|belongs\b|helps\b|works\b|reduces\b|relieves\b|treats\b|prevents\b)",
+        raw_desc,
+    )
+    if not m:
+        return raw_desc
+    orig_subj = m.group(1).strip()
+    cleaned = brand_display + raw_desc[len(orig_subj):]
+    if orig_subj.lower() != brand_display.lower():
+        cleaned = re.sub(re.escape(orig_subj), "This medicine", cleaned, flags=re.IGNORECASE)
+    return cleaned
 
 
 def normalize_state_name(raw_state: str | None) -> str:
@@ -466,6 +484,27 @@ class BachatSetuGraphEngine:
     # ------------------------------------------------------------------
     # PMBJP Jan Aushadhi Kendra Store Locator (14,000+ Official Pharmacies)
     # ------------------------------------------------------------------
+    def _infer_state_from_pin(self, pin: str) -> str:
+        """Infer canonical Indian State/UT from a 6-digit PIN code using postal circle rules + majority vote."""
+        if len(pin) != 6 or not pin.isdigit():
+            return "All India"
+        p3 = int(pin[:3])
+        if 500 <= p3 <= 509:
+            return "Telangana"
+        if 515 <= p3 <= 535:
+            return "Andhra Pradesh"
+        if 110 <= p3 <= 110:
+            return "Delhi"
+        pool = self.kendras_by_pin.get(pin) or self.kendras_by_pin4.get(pin[:4]) or self.kendras_by_pin3.get(pin[:3]) or []
+        if not pool:
+            return "All India"
+        counts: dict[str, int] = defaultdict(int)
+        for k in pool:
+            st = normalize_state_name(k.get("state"))
+            if st != "All India":
+                counts[st] += 1
+        return max(counts.items(), key=lambda kv: kv[1])[0] if counts else "All India"
+
     def search_nearby_kendras(
         self,
         *,
@@ -522,11 +561,16 @@ class BachatSetuGraphEngine:
                 "maps_url": maps_url,
             })
 
+        inferred_state = self._infer_state_from_pin(pin) if len(pin) == 6 else norm_st
+        if inferred_state == "All India":
+            inferred_state = norm_st
+
         return {
             "total_kendras_indexed": len(self.kendras),
             "scope": match_scope,
             "pin_code": pin,
             "state": norm_st,
+            "inferred_state": inferred_state,
             "results": enriched,
         }
 
@@ -968,6 +1012,11 @@ class BachatSetuGraphEngine:
         self.ensure_loaded()
         t0 = time.perf_counter()
         state = normalize_state_name(state)
+        clean_pin = re.sub(r"\D", "", pin_code or "")[:6]
+        if state == "All India" and len(clean_pin) == 6:
+            inferred = self._infer_state_from_pin(clean_pin)
+            if inferred != "All India":
+                state = inferred
 
         parsed_meta: dict[str, Any] = {}
         working_items = list(items or [])
@@ -1036,15 +1085,46 @@ class BachatSetuGraphEngine:
                 seen_node_ids.add(nid)
                 g_nodes.append({"id": nid, "label": label, "kind": kind, "sub": sub})
 
+        # Pre-resolve items & pre-warm Sarvam Prism checks in parallel so multi-medicine baskets verify in ~450 ms instead of N*450 ms!
+        resolved_batch: list[tuple[int, dict[str, Any], dict[str, Any] | None, dict[str, Any] | None]] = []
+        prism_jobs: list[tuple[str, str, str, str, str]] = []
         for idx_it, raw_it in enumerate(working_items[:15]):
             raw_name = str(raw_it.get("name") or "").strip()
             if not raw_name:
                 continue
+            b_rec, direct_g = self._resolve_single_medicine_name(raw_name)
+            resolved_batch.append((idx_it, raw_it, b_rec, direct_g))
+            if use_prism and self.sarvam.has_key(api_key_override) and (b_rec is not None or direct_g is not None):
+                comp_k = b_rec["composition_key"] if b_rec is not None else direct_g["composition_key"]  # type: ignore
+                b_disp = b_rec["name"] if b_rec is not None else f"{direct_g['generic_name']} (Market Avg Brand)"  # type: ignore
+                b_salt = b_rec["salt_composition"] if b_rec is not None else ", ".join(direct_g["salts"])  # type: ignore
+                b_form = b_rec["form_family"] if b_rec is not None else direct_g["form_family"]  # type: ignore
+                b_mod = bool(b_rec["modified_release"]) if b_rec is not None else bool(direct_g["modified_release"])  # type: ignore
+                egs = self.pmbjp_by_comp.get(comp_k, [])
+                if egs:
+                    m_rel = [g for g in egs if bool(g["modified_release"]) == b_mod]
+                    bg = m_rel[0] if m_rel else egs[0]
+                    prism_jobs.append((b_disp, b_salt, b_form, bg["generic_name"], bg["unit_size"]))
+
+        if len(prism_jobs) > 1:
+            def _warm_prism(job: tuple[str, str, str, str, str]) -> None:
+                self.sarvam.verify_substitution_with_prism(
+                    brand_name=job[0],
+                    brand_salt=job[1],
+                    brand_form=job[2],
+                    generic_name=job[3],
+                    generic_unit_size=job[4],
+                    api_key_override=api_key_override,
+                )
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(prism_jobs))) as pool:
+                list(pool.map(_warm_prism, prism_jobs))
+
+        for idx_it, raw_it, b_rec, direct_g in resolved_batch:
+            raw_name = str(raw_it.get("name") or "").strip()
             monthly_units = max(1.0, min(1000.0, float(raw_it.get("monthly_units") or 30.0)))
             billed_line_total = float(raw_it.get("billed_line_total_inr") or 0.0)
             billed_pack_mrp = float(raw_it.get("billed_mrp") or 0.0)
-
-            b_rec, direct_g = self._resolve_single_medicine_name(raw_name)
 
             if b_rec is None and direct_g is None:
                 blocked_count += 1
@@ -1199,7 +1279,7 @@ class BachatSetuGraphEngine:
                         "annual_savings_inr": round(m_save * 12.0, 2),
                         "savings_pct": save_pct,
                         "release_warning": release_warning,
-                        "use_summary": cmeta.get("use_summary", ""),
+                        "use_summary": _personalize_use_summary(cmeta.get("use_summary", ""), brand_display),
                         "cypher_trace": (
                             f"MATCH (b:BrandMedicine {{name: '{brand_display}'}})"
                             f"-[:HAS_COMPOSITION]->(c:Composition {{comp_key: '{comp_key}'}})"

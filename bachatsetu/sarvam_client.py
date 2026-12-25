@@ -129,7 +129,7 @@ class SarvamGateway:
 
     def _cache_put(self, key: str, product: str, payload: dict[str, Any]) -> None:
         try:
-            with sqlite3.connect(self.cache_path) as conn:
+            with self._lock, sqlite3.connect(self.cache_path, timeout=10.0) as conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO api_cache (cache_key, product, response_json, created_at) VALUES (?, ?, ?, ?)",
                     (key, product, json.dumps(payload, ensure_ascii=False), time.time()),

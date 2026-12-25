@@ -88,6 +88,20 @@ body {
 .logo-title { font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
 .logo-sub { font-size: 12px; color: #C7D2FE; font-weight: 500; }
 .nav-pills { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+@media (max-width: 740px) {
+  .topbar { padding: 10px 14px; }
+  .logo-sub { display: none; }
+  .nav-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .nav-pills::-webkit-scrollbar { display: none; }
+  .nav-btn { white-space: nowrap; padding: 6px 11px; font-size: 12px; }
+}
 .nav-btn {
   background: rgba(255,255,255,0.12);
   color: #fff;
@@ -196,6 +210,8 @@ body {
   gap: 22px;
   align-items: start;
 }
+.workspace-grid > * { min-width: 0; }
+html, body { overflow-x: hidden; }
 @media (max-width: 980px) {
   .workspace-grid { grid-template-columns: 1fr; }
 }
@@ -756,8 +772,8 @@ function renderBasket() {
     <div class="basket-row">
       <div class="basket-row-name" title="${esc(it.name)}">${esc(it.name)}</div>
       <input type="number" class="qty-input" min="1" max="600" value="${it.monthly_units}"
-             onchange="BASKET[${idx}].monthly_units=Math.max(1,Number(this.value)||30)" title="Units per month">
-      <button class="rm-btn" onclick="BASKET.splice(${idx},1);renderBasket()" title="Remove">✕</button>
+             onchange="BASKET[${idx}].monthly_units=Math.max(1,Number(this.value)||30);runBasketAnalysis(false)" title="Units per month">
+      <button class="rm-btn" onclick="BASKET.splice(${idx},1);renderBasket();if(BASKET.length)runBasketAnalysis(false)" title="Remove">✕</button>
     </div>
   `).join('');
 }
@@ -862,9 +878,11 @@ function renderSubgraphSvg(topo) {
     <summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:var(--brand)">
       🕸️ Live Samyama Graph Tripartite Verification Topology (${topo.nodes.length} nodes · ${topo.edges.length} edges)
     </summary>
-    <svg viewBox="0 0 880 ${H}" style="width:100%;height:auto;margin-top:8px;background:#FAFBFD;border-radius:10px;border:1px solid #F1F5F9">
-      ${edgesSvg}${nodesSvg}
-    </svg>
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;border-radius:10px;border:1px solid #F1F5F9;background:#FAFBFD">
+      <svg viewBox="0 0 880 ${H}" style="min-width:680px;width:100%;height:auto;display:block">
+        ${edgesSvg}${nodesSvg}
+      </svg>
+    </div>
   </details>`;
 }
 
@@ -963,9 +981,14 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
           <b>${fmtInr(T.annual_medicine_savings_inr)}<span style="font-size:14px;font-weight:600">/yr</span></b>
         </div>
         <div class="sav-kpi">
-          <small>5-Year Family Savings (${T.savings_pct}% Off)</small>
+          <small>5-Year Medicine Savings (${T.savings_pct}% Off)</small>
           <b>${fmtInr(T.five_year_medicine_savings_inr)}</b>
         </div>
+        ${T.annual_utility_subsidy_potential_inr > 0 ? `
+        <div class="sav-kpi">
+          <small>Meds + Solar Combined (Year 1)</small>
+          <b>${fmtInr(T.combined_first_year_savings_inr)}<span style="font-size:14px;font-weight:600">/yr</span></b>
+        </div>` : ''}
       </div>
       <div class="summary-box">
         <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#A7F3D0;font-weight:700;margin-bottom:3px">
@@ -1354,15 +1377,31 @@ function renderEvalModal() {
 }
 
 let acTimer = null;
+let LAST_AC_LIST = [];
+document.getElementById('medSearchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const q = e.target.value.trim();
+    if (!q) return;
+    const chosen = (LAST_AC_LIST && LAST_AC_LIST.length) ? LAST_AC_LIST[0].name : q;
+    BASKET.push({name: chosen, monthly_units: 30});
+    e.target.value = '';
+    LAST_AC_LIST = [];
+    document.getElementById('acDropdown').style.display = 'none';
+    renderBasket();
+    runBasketAnalysis(false);
+  }
+});
 document.getElementById('medSearchInput').addEventListener('input', e => {
   const q = e.target.value.trim();
   const dd = document.getElementById('acDropdown');
   clearTimeout(acTimer);
-  if (q.length < 2) { dd.style.display = 'none'; return; }
+  if (q.length < 2) { LAST_AC_LIST = []; dd.style.display = 'none'; return; }
   acTimer = setTimeout(async () => {
     const r = await fetch('/api/autocomplete?q=' + encodeURIComponent(q));
     const d = await r.json();
     const list = d.results || [];
+    LAST_AC_LIST = list;
     if (!list.length) { dd.style.display = 'none'; return; }
     dd.innerHTML = list.map(it => `
       <div class="ac-item" data-name="${esc(it.name)}">
@@ -1379,12 +1418,30 @@ document.getElementById('medSearchInput').addEventListener('input', e => {
       el.addEventListener('click', () => {
         BASKET.push({name: el.getAttribute('data-name'), monthly_units: 30});
         document.getElementById('medSearchInput').value = '';
+        LAST_AC_LIST = [];
         dd.style.display = 'none';
         renderBasket();
+        runBasketAnalysis(false);
       });
     });
     dd.style.display = 'block';
   }, 130);
+});
+
+// Auto-sync State & refresh Nearest Kendras + Subsidies when a 6-digit PIN code is entered
+document.getElementById('pinInput').addEventListener('input', async e => {
+  const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (e.target.value !== pin) e.target.value = pin;
+  if (pin.length === 6) {
+    try {
+      const r = await fetch('/api/kendras?pin=' + pin);
+      const d = await r.json();
+      if (d.inferred_state && d.inferred_state !== 'All India') {
+        document.getElementById('stateSelect').value = d.inferred_state;
+      }
+      if (BASKET.length) runBasketAnalysis(false);
+    } catch (_) {}
+  }
 });
 document.addEventListener('click', e => {
   if (!e.target.closest('.input-row')) document.getElementById('acDropdown').style.display = 'none';

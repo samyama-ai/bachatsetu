@@ -72,14 +72,31 @@ def test_healthz_bootstrap_and_kendra_scale() -> None:
 
 
 def test_official_pmbjp_kendra_locator_by_pin_and_state() -> None:
-    for pin, expected_state in [("110001", "Delhi"), ("600004", "Tamil Nadu"), ("411001", "Maharashtra")]:
-        r = client.get(f"/api/kendras?pin={pin}&state={expected_state}")
+    for pin, expected_state in [("110001", "Delhi"), ("600004", "Tamil Nadu"), ("411001", "Maharashtra"), ("500001", "Telangana")]:
+        r = client.get(f"/api/kendras?pin={pin}&state=All India")
         assert r.status_code == 200
         d = r.json()
         assert d["total_kendras_indexed"] >= 10000
+        assert d["inferred_state"] == expected_state
         assert len(d["results"]) >= 1
         assert d["results"][0]["code"].startswith("PMBJK")
         assert "google.com/maps" in d["results"][0]["maps_url"]
+
+    # Verify /api/analyze auto-infers state from 6-digit PIN when state == "All India"
+    ra = client.post(
+        "/api/analyze",
+        json={
+            "items": [{"name": "Telma 40 Tablet", "monthly_units": 30}],
+            "state": "All India",
+            "pin_code": "600004",
+            "use_prism": False,
+        },
+    )
+    assert ra.status_code == 200
+    da = ra.json()
+    assert da["state"] == "Tamil Nadu"
+    for sub in da["subsidies"]:
+        assert sub["jurisdiction"] in {"Central", "All India", "Tamil Nadu"}
 
 
 def test_phonetic_stt_and_quantity_stripped_voice_resolution() -> None:
@@ -181,6 +198,11 @@ def test_all_four_presets_and_zero_cross_state_subsidy_leaks() -> None:
             assert sub["jurisdiction"] in allowed, (
                 f"Cross-state leak on state={preset['state']}: got {sub['name']} ({sub['jurisdiction']})"
             )
+        for li in data["line_items"]:
+            if li["status"] == "EXACT_VERIFIED" and li.get("use_summary"):
+                assert li["use_summary"].startswith(li["brand"]["name"]), (
+                    f"Alien brand bleed in use_summary for {li['brand']['name']}: {li['use_summary'][:80]}"
+                )
 
 
 def test_zero_cross_state_subsidy_leaks_across_all_states() -> None:
