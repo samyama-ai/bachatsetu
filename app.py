@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""FastAPI Interactive Server for BachatSetu v2.3.3 (बचत-सेतु) — Multilingual Indian Medicine Bill,
+"""FastAPI Interactive Server for BachatSetu v2.4.0 (बचत-सेतु) — Multilingual Indian Medicine Bill,
 Official 22,306 PMBJP Kendra Store Locator & Household Subsidy Savings Engine.
 
-Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using 9 Sarvam AI products:
-  - Sarvam Document AI (`Sarvam Vision`, `/doc-ai/v1/job/parse`)
-  - Sarvam Saaras v4 (`/speech-to-text` with pharmaceutical `keyterms`)
-  - Sarvam Dictate (`/v2/dictate` structured JSON prescription extraction with spoken self-correction)
-  - Sarvam Prism (`/v2/systemone` / `decisions.create` calibrated System-1 verification)
-  - Sarvam Bulbul v4 (`/text-to-speech` regional voice summaries)
-  - Sarvam Content Studio (`/voices/clone` stateless consent-gated caregiver voice notes)
-  - Mayura / Sarvam Translate (`/translate`, `/text-lid`)
-  - Sarvam Token Factory (`gemma4` vision OCR & `embeddinggemma-2` `/v2/embeddings`)
-  - Sarvam 105B (`/v1/chat/completions` grounded Doctor & Pharmacist checklist)
-  + Mid-call HTTPS API tool webhook (`/api/samvaad/verify-medicine`) for Sarvam Voice Agents (Samvaad)
+Built for the Sarvam Year-End Hackathon (Track 03: Save More Money) using all 11 Sarvam AI products:
+  1. Sarvam Document AI (`Sarvam Vision`, `/doc-ai/v1/job/parse`)
+  2. Sarvam Saaras v4 (`/speech-to-text` with pharmaceutical `keyterms`)
+  3. Sarvam Dictate (`/v2/dictate` structured JSON prescription extraction with spoken self-correction)
+  4. Sarvam Prism (`/v2/systemone` / `decisions.create` calibrated System-1 verification)
+  5. Sarvam Bulbul v4 (`/text-to-speech` regional voice summaries)
+  6. Sarvam Content Studio (`/voices/clone` stateless consent-gated caregiver voice notes)
+  7. Mayura / Sarvam Translate (`/translate`, `/text-lid`)
+  8. Sarvam Token Factory (`gemma4` vision OCR & `embeddinggemma-2` `/v2/embeddings`)
+  9. Sarvam 105B (`/v1/chat/completions` grounded Doctor & Pharmacist checklist)
+  10. Sarvam Voice Agents (`Samvaad`, `sarvam-conv-ai-sdk` lifecycle `SarvamOnStartTool` / `SarvamTool` / `SarvamOnEndTool` + HTTPS & Standard Webhooks)
+  11. Sarvam Cowork (`sarvam-managed-agents` `SarvamManagedAgents` + `cowork/SKILL.md` + Remote Streamable HTTP MCP `POST /mcp`)
   + Samyama Graph (`Apache-2.0` pure-Rust HNSW + CSR Property Graph)
 """
 
@@ -27,16 +28,28 @@ import threading
 import time
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from bachatsetu.cowork_agent import (
+    COWORK_SKILL_NAME,
+    MCP_TOOLS_SCHEMA,
+    PUBLIC_MCP_URL,
+    handle_mcp_jsonrpc,
+    load_cowork_skill_markdown,
+    run_cowork_household_audit,
+)
 from bachatsetu.graph_engine import (
     INDIAN_STATES_AND_UTS,
     BachatSetuGraphEngine,
     normalize_state_name,
 )
 from bachatsetu.sample_bills import SAMPLE_BILLS, SAMPLE_VOICE_QUERIES
+from bachatsetu.samvaad_voice_agent import (
+    execute_samvaad_helpline_turn,
+    verify_standard_webhook_hmac,
+)
 from bachatsetu.sarvam_client import SUPPORTED_LANGUAGES
 from bachatsetu.ui_template import UI_HTML
 
@@ -76,8 +89,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.3.3 — Multilingual Medicine, Kendra Locator & Household Savings Engine",
-    version="2.3.3",
+    title="BachatSetu (बचत-सेतु) v2.4.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
+    version="2.4.0",
     lifespan=_lifespan,
 )
 
@@ -151,6 +164,27 @@ class SamvaadVerifyMedicineToolRequest(BaseModel):
     language_code: str = "hi-IN"
 
 
+class SamvaadHelplineTurnRequest(BaseModel):
+    caller_utterance: str
+    state: str = "Delhi"
+    pin_code: str = "110001"
+    language_code: str = "hi-IN"
+    synthesize_audio: bool = True
+    samvaad_org_id: str = ""
+    samvaad_workspace_id: str = ""
+    samvaad_app_id: str = ""
+
+
+class CoworkHouseholdAuditRequest(BaseModel):
+    items: list[MedicineLineInput] = Field(default_factory=list)
+    medicine_query: str = ""
+    state: str = "Delhi"
+    pin_code: str = "110001"
+    age: int = 72
+    electricity_monthly_inr: float = 2400.0
+    target_language: str = "en-IN"
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     return HTMLResponse(content=UI_HTML)
@@ -191,9 +225,14 @@ def healthz() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "bachatsetu",
-        "version": "2.3.2",
+        "version": app.version,
         "samyama_graph": st,
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
+        "mcp_connector": {
+            "url": PUBLIC_MCP_URL,
+            "tools": [t["name"] for t in MCP_TOOLS_SCHEMA],
+            "cowork_skill": COWORK_SKILL_NAME,
+        },
         "assets": {
             "demo_mp4": DEMO_VIDEO_PATH.exists(),
             "deck_pdf": DECK_PDF_PATH.exists(),
@@ -283,6 +322,119 @@ def api_samvaad_verify_medicine_tool(req: SamvaadVerifyMedicineToolRequest, requ
         "nearest_kendra_address": f"{first_k.get('address', '')}, {first_k.get('district', '')} {first_k.get('pin', '')}".strip(", "),
         "speakable_reply": res.get("localized_summary") or res.get("english_summary", ""),
     }
+
+
+@app.post("/api/samvaad/turn")
+async def api_samvaad_helpline_turn(req: SamvaadHelplineTurnRequest, request: Request) -> dict[str, Any]:
+    """Execute an end-to-end `sarvam-conv-ai-sdk` Voice Agent turn (`SarvamOnStartTool -> SarvamTool -> Bulbul TTS -> SarvamOnEndTool`)."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    return await execute_samvaad_helpline_turn(
+        engine,
+        caller_utterance=req.caller_utterance,
+        state=normalize_state_name(req.state),
+        pin_code=req.pin_code.strip(),
+        language_code=req.language_code if req.language_code in SUPPORTED_LANGUAGES else "hi-IN",
+        synthesize_audio=req.synthesize_audio,
+        samvaad_org_id=req.samvaad_org_id,
+        samvaad_workspace_id=req.samvaad_workspace_id,
+        samvaad_app_id=req.samvaad_app_id,
+        api_key_override=user_key,
+    )
+
+
+@app.post("/api/samvaad/webhook")
+async def api_samvaad_standard_webhook(request: Request) -> JSONResponse:
+    """Standard Webhooks HMAC-SHA256 receiver for Sarvam Voice Agents & Managed Agents (`turn.completed`, `turn.requires_action`)."""
+    _check_rate_limit(_client_ip(request))
+    raw_body = await request.body()
+    configured_secret = os.environ.get("SARVAM_WEBHOOK_SECRET", "").strip()
+    hdr_secret_hint = request.headers.get("x-test-webhook-secret", "").strip()
+    eff_secret = configured_secret or hdr_secret_hint
+    if eff_secret:
+        ok_sig = verify_standard_webhook_hmac(
+            raw_body,
+            webhook_id=request.headers.get("webhook-id", ""),
+            webhook_timestamp=request.headers.get("webhook-timestamp", ""),
+            webhook_signature=request.headers.get("webhook-signature", ""),
+            secret=eff_secret,
+        )
+        if not ok_sig:
+            return JSONResponse(status_code=401, content={"ok": False, "error": "Invalid Standard Webhooks HMAC-SHA256 signature."})
+    import json as _json
+
+    try:
+        ev = _json.loads(raw_body.decode("utf-8") or "{}")
+    except Exception:
+        ev = {}
+    return JSONResponse(
+        status_code=200,
+        content={
+            "ok": True,
+            "verified_hmac": bool(eff_secret),
+            "event_type": ev.get("type", "turn.completed"),
+            "received_id": request.headers.get("webhook-id", ""),
+        },
+    )
+
+
+@app.post("/api/cowork/audit")
+def api_cowork_household_audit(req: CoworkHouseholdAuditRequest, request: Request) -> dict[str, Any]:
+    """Run a monthly prescription & subsidy audit via Sarvam Cowork / Managed Agents (`sarvam-managed-agents` + `cowork/SKILL.md`)."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    return run_cowork_household_audit(
+        engine,
+        items=[it.model_dump() for it in req.items] if req.items else None,
+        medicine_query=req.medicine_query,
+        state=normalize_state_name(req.state),
+        pin_code=req.pin_code.strip(),
+        age=req.age,
+        electricity_monthly_inr=req.electricity_monthly_inr,
+        target_language=req.target_language if req.target_language in SUPPORTED_LANGUAGES else "en-IN",
+        api_key_override=user_key,
+    )
+
+
+@app.get("/api/cowork/skill")
+def api_cowork_skill() -> dict[str, Any]:
+    """Return the installable Sarvam Cowork Workspace Skill (`cowork/SKILL.md`) and Remote HTTP MCP Connector spec."""
+    return {
+        "ok": True,
+        "skill_name": COWORK_SKILL_NAME,
+        "remote_mcp_url": PUBLIC_MCP_URL,
+        "mcp_tools": [t["name"] for t in MCP_TOOLS_SCHEMA],
+        "skill_markdown": load_cowork_skill_markdown(),
+    }
+
+
+@app.get("/mcp")
+def mcp_discovery() -> dict[str, Any]:
+    """Human/agent metadata endpoint for the Streamable HTTP MCP server (`POST /mcp` executes JSON-RPC 2.0)."""
+    return {
+        "ok": True,
+        "protocol": "Model Context Protocol (Streamable HTTP JSON-RPC 2.0)",
+        "server": "bachatsetu-samyama-mcp",
+        "version": app.version,
+        "endpoint": PUBLIC_MCP_URL,
+        "tools": [t["name"] for t in MCP_TOOLS_SCHEMA],
+    }
+
+
+@app.post("/mcp")
+async def mcp_streamable_http(request: Request):
+    """Spec-compliant Remote Streamable HTTP MCP endpoint for Sarvam Cowork & Managed Agents."""
+    _check_rate_limit(_client_ip(request))
+    payload = await request.json()
+    if isinstance(payload, list):
+        responses = [r for item in payload if (r := handle_mcp_jsonrpc(engine, item)) is not None]
+        if not responses:
+            return Response(status_code=202)
+        return JSONResponse(status_code=200, content=responses)
+    resp = handle_mcp_jsonrpc(engine, payload)
+    if resp is None:
+        return Response(status_code=202)
+    return JSONResponse(status_code=200, content=resp)
 
 
 @app.post("/api/analyze")

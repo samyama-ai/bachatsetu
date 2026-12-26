@@ -1,4 +1,4 @@
-# BachatSetu (`बचत-सेतु`) v2.0 — Multilingual Indian Medicine Bill, Official 22,306-Kendra Store Locator & Household Subsidy Savings Engine
+# BachatSetu (`बचत-सेतु`) v2.4 — Multilingual Indian Medicine Bill, Official 22,306-Kendra Store Locator, Cowork & Voice Agent Savings Engine
 
 > **Sarvam Year-End Hackathon (`Dec 25 – 30, 2026`) · Track 03: `Save More Money`**  
 > *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,052` priced official codes vs. `253,973` Indian brands), nearest official **Jan Aushadhi Kendra** stores by 6-digit PIN (`22,306` stores across `9,016` PIN codes), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
@@ -32,7 +32,7 @@ Over **60% of out-of-pocket healthcare spending in India** goes toward branded p
 
 ---
 
-## Architecture & 9-Product Sarvam AI Integration
+## Architecture & Complete 11-Product Sarvam AI Integration
 
 ```mermaid
 flowchart LR
@@ -46,6 +46,10 @@ flowchart LR
         SG["Samyama Graph v1.18.0 (Pure Rust)\n253K Brands Scanned · 2,052 PMBJP\n22,306 Kendras · 4,693 myScheme"]
         PRISM["Sarvam Prism (/v2/systemone)\nCalibrated Exact-Dosage & Safety Gate"]
     end
+    subgraph Agents["Autonomous Sarvam Agentic Layer"]
+        CW["Sarvam Cowork / Managed Agents\n(sarvam-managed-agents + SKILL.md\n+ Remote HTTP MCP POST /mcp)"]
+        VA["Sarvam Voice Agents (Samvaad)\n(sarvam-conv-ai-sdk Lifecycle Tools\n+ Standard Webhooks HMAC)"]
+    end
     subgraph Output["Actionable Regional Output (Sarvam AI)"]
         TTS["Sarvam Bulbul v4 (/text-to-speech)\n+ Content Studio (/voices/clone\nConsent-Gated Caregiver Voice)"]
         LLM["Sarvam 105B\n(/v1/chat/completions Doctor Checklist)"]
@@ -54,13 +58,14 @@ flowchart LR
 
     U -->|Bill Photo / PDF| DOC --> SG
     U -->|Regional Voice / Dictation| STT --> LID --> SG
-    U -->|Brand / Salt / PIN| SG
+    U <-->|Phone / Web Helpline| VA <--> SG
+    U <-->|Monthly Refill Audit| CW <-->|Streamable HTTP /mcp| SG
     SG <-->|Verify Exact Salt & mg| PRISM
     PRISM --> TTS --> U
     PRISM --> LLM --> ACT --> U
 ```
 
-| # | Sarvam AI Product | Exact Endpoint / Model Used in Code | Role in `BachatSetu` |
+| # | Sarvam AI Product | Exact SDK / Endpoint / Model Used in Code | Role in `BachatSetu` |
 |---|---|---|---|
 | **1** | **Document AI (`Sarvam Vision`)** | `POST /doc-ai/v1/job/parse` (`output_format="md"`) | Parses multi-page PDF pharmacy & household utility invoices into structured Markdown tables ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **2** | **Saaras** | `POST /speech-to-text` (`model="saaras:v4"`, pharmaceutical `keyterms`) | Transcribes spoken Hindi, Tamil, Telugu, Marathi, Kannada, Bengali, Gujarati, Malayalam, Punjabi, Odia & Hinglish queries ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
@@ -71,6 +76,8 @@ flowchart LR
 | **7** | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, `sarvam-translate:v1`) & `POST /text-lid` | Detects Indic script/language, bridges vernacular medicine mentions, and localizes savings cards ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **8** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-1.5s camera-photo medicine-strip & bill line-item + PIN OCR + `768-d` cross-lingual embeddings ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
 | **9** | **Sarvam 105B** | `POST /v1/chat/completions` (`model="sarvam-105b-conversations"`) | Generates a grounded 3-bullet *"Questions for Your Doctor & Jan Aushadhi Pharmacist"* checklist strictly constrained by verified graph facts ([sarvam_client.py](bachatsetu/sarvam_client.py)). |
+| **10** | **Voice Agents (`Samvaad`)** | `sarvam-conv-ai-sdk` (`SarvamOnStartTool`, `SarvamTool`, `SarvamOnEndTool`, `AsyncSamvaadAgent`) + `POST /api/samvaad/turn`, `/api/samvaad/verify-medicine` & Standard Webhooks HMAC `/api/samvaad/webhook` | Powers regional Jan Aushadhi voice helpline calls with pharma `speech_hotwords`, typed mid-call `SarvamToolContext` variable updates, state-machine transitions (`collect_prescription -> present_savings`), and HMAC-SHA256 webhook verification ([samvaad_voice_agent.py](bachatsetu/samvaad_voice_agent.py)). |
+| **11** | **Cowork (`Managed Agents` & Remote HTTP MCP)** | `sarvam-managed-agents` (`SarvamManagedAgents`, `AgentSpec`, `@function_tool`, `sma.skills.create` from [`cowork/SKILL.md`](cowork/SKILL.md)) + Streamable HTTP `POST /mcp` (`https://bachatsetu.azurewebsites.net/mcp`) | Executes recurring monthly family prescription refill & subsidy audits live on `https://chat.sarvam.ai` and exposes a spec-compliant Remote Streamable HTTP MCP Connector (`verify_medicine_basket`, `find_jan_aushadhi_kendras`, `match_household_subsidies`) for any Sarvam Cowork workspace ([cowork_agent.py](bachatsetu/cowork_agent.py)). |
 
 ---
 
@@ -105,7 +112,7 @@ cp .env.example .env
 export SARVAM_API_KEY="your_sarvam_api_key"
 ```
 
-### 3. Run the 11-Test Clinical & Invariant Suite + Start Server
+### 3. Run the 17-Test Clinical, MCP & Agent Invariant Suite + Start Server
 ```bash
 pytest -v
 uvicorn app:app --host 0.0.0.0 --port 7860
@@ -114,8 +121,8 @@ Open **`http://localhost:7860`** in your browser.
 
 ### 4. Self-Contained Docker Build (Bundles Pure-Rust `Samyama Graph v1.18.0`)
 ```bash
-docker build -t bachatsetu:v2.0.0 .
-docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:v2.0.0
+docker build -t bachatsetu:v2.4.0 .
+docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:v2.4.0
 ```
 
 ---

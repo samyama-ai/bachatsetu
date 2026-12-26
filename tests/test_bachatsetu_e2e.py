@@ -341,6 +341,137 @@ def test_samvaad_mid_call_https_tool_webhook() -> None:
     assert "Rupees" in d["speakable_reply"]
 
 
+def test_samvaad_typed_conv_ai_sdk_lifecycle_turn_and_webhook_hmac() -> None:
+    """Verify `sarvam-conv-ai-sdk` lifecycle (`SarvamOnStartTool -> SarvamTool -> SarvamOnEndTool`) and Standard Webhooks HMAC."""
+    r = client.post(
+        "/api/samvaad/turn",
+        json={
+            "caller_utterance": "Glycomet-GP 2 30 tablets and Augmentin DDS Suspension 1 bottle",
+            "state": "Tamil Nadu",
+            "pin_code": "600004",
+            "language_code": "en-IN",
+            "synthesize_audio": False,
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["ok"] is True
+    assert d["sdk"] == "sarvam-conv-ai-sdk"
+    assert d["state_transition"] == "collect_prescription -> present_savings"
+    assert d["speech_hotwords_count"] >= 15
+    vars_out = d["agent_variables"]
+    assert vars_out["verified_match_count"] == 1
+    assert vars_out["safety_blocked_count"] == 1
+    assert vars_out["annual_savings_inr"] > 1000
+    assert vars_out["nearest_kendra_code"].startswith("PMBJK")
+    assert d["on_end_summary"]["completed_turn_count"] == 3
+    assert d["on_end_summary"]["followup_card_ready"] is True
+
+    # Verify Standard Webhooks HMAC-SHA256 enforcement (`POST /api/samvaad/webhook`)
+    import base64
+    import hashlib
+    import hmac
+
+    raw_key = b"test_samvaad_webhook_secret_32b!"
+    secret_str = "whsec_" + base64.b64encode(raw_key).decode("ascii")
+    msg_id = "msg_bachatsetu_001"
+    ts = "1798270000"
+    body = b'{"type":"turn.completed","conversation_id":"conv_123"}'
+    sig = "v1," + base64.b64encode(
+        hmac.new(raw_key, f"{msg_id}.{ts}.".encode() + body, hashlib.sha256).digest()
+    ).decode("ascii")
+
+    r_ok = client.post(
+        "/api/samvaad/webhook",
+        content=body,
+        headers={
+            "content-type": "application/json",
+            "x-test-webhook-secret": secret_str,
+            "webhook-id": msg_id,
+            "webhook-timestamp": ts,
+            "webhook-signature": sig,
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["verified_hmac"] is True
+
+    r_bad = client.post(
+        "/api/samvaad/webhook",
+        content=body,
+        headers={
+            "content-type": "application/json",
+            "x-test-webhook-secret": secret_str,
+            "webhook-id": msg_id,
+            "webhook-timestamp": ts,
+            "webhook-signature": "v1,forgedsignature==",
+        },
+    )
+    assert r_bad.status_code == 401
+
+
+def test_remote_http_mcp_connector_and_cowork_skill_endpoint() -> None:
+    """Verify Streamable HTTP MCP (`POST /mcp` initialize, tools/list, tools/call) and Cowork Workspace Skill (`cowork/SKILL.md`)."""
+    r_init = client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+    )
+    assert r_init.status_code == 200
+    assert r_init.json()["result"]["serverInfo"]["name"] == "bachatsetu-samyama-mcp"
+
+    r_notif = client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+    assert r_notif.status_code == 202
+
+    r_list = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert r_list.status_code == 200
+    tool_names = {t["name"] for t in r_list.json()["result"]["tools"]}
+    assert {"verify_medicine_basket", "find_jan_aushadhi_kendras", "match_household_subsidies"} <= tool_names
+
+    r_call = client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "verify_medicine_basket",
+                "arguments": {
+                    "medicine_query": "Telma 40 30 tablets and Glycomet-GP 2 30 tablets",
+                    "state": "Delhi",
+                    "pin_code": "110001",
+                },
+            },
+        },
+    )
+    assert r_call.status_code == 200
+    sc = r_call.json()["result"]["structuredContent"]
+    assert sc["totals"]["verified_match_count"] == 2
+    assert sc["totals"]["annual_medicine_savings_inr"] > 5000
+
+    r_sk = client.get("/api/cowork/skill")
+    assert r_sk.status_code == 200
+    assert "bachatsetu-household-savings-auditor" in r_sk.json()["skill_markdown"]
+
+    r_audit = client.post(
+        "/api/cowork/audit",
+        json={
+            "items": [
+                {"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30},
+                {"name": "Telma 40 Tablet", "monthly_units": 30},
+            ],
+            "state": "Delhi",
+            "pin_code": "110001",
+            "age": 72,
+            "electricity_monthly_inr": 2400,
+        },
+        headers={"X-Sarvam-Api-Key": ""},
+    )
+    assert r_audit.status_code == 200
+    da = r_audit.json()
+    assert da["ok"] is True
+    assert da["totals"]["verified_match_count"] == 2
+    assert "PMBJK" in da["audit_markdown"]
+
+
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     source_files = [
         p for p in ROOT.rglob("*")
@@ -365,9 +496,11 @@ def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
         "Content Studio": ["voice_cloning", "voices/clone"],
         "Mayura / Sarvam Translate": ["mayura", "sarvam-translate", "/translate", "text-lid"],
         "Document AI": ["doc_ai", "doc-ai", "sarvam-vision"],
+        "Voice Agents": ["sarvam_conv_ai_sdk", "sarvam-conv-ai-sdk", "asyncsamvaadagent", "sarvamtool"],
+        "Cowork": ["sarvam_managed_agents", "sarvam-managed-agents", "sarvammanagedagents", "cowork"],
     }
     detected = [prod for prod, toks in detectors.items() if any(t in low for t in toks)]
-    assert len(detected) == 9, f"Expected all 9 Sarvam products detected, got {detected}"
+    assert len(detected) == 11, f"Expected all 11 Sarvam products detected, got {detected}"
 
     assert "sk_" + "n4" not in combined
     non_test_low = "\n".join(

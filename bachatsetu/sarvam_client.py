@@ -1,6 +1,7 @@
 """Unified Sarvam AI Multi-Product Client with Content-Addressed SQLite Cache & Live Telemetry.
 
-Integrates 7 Sarvam AI products cleanly using official endpoints and `api-subscription-key`:
+Integrates all 11 Sarvam AI products cleanly using official SDKs (`sarvamai`, `sarvam-managed-agents`,
+`sarvam-conv-ai-sdk`), REST endpoints, and `api-subscription-key`:
   1. Document AI (Sarvam Vision): `POST /doc-ai/v1/job/parse` & `extract` (`sarvam-vision`, `doc_ai`)
   2. Token Factory (Vision & Embeddings): `POST /v2/chat/completions` (`gemma4`, `glm5.3-flash`)
      + `POST /v2/embeddings` (`embeddinggemma-2`)
@@ -11,6 +12,8 @@ Integrates 7 Sarvam AI products cleanly using official endpoints and `api-subscr
   7. Sarvam 105B (Chat & Doctor Checklist): `POST /v1/chat/completions` (`sarvam-105b`)
   8. Sarvam Dictate (Self-Correction-Aware Prescription Dictation): `POST /v2/dictate` (`client.dictate.transcribe` with pharma `vocabulary` & JSON `output_rules`)
   9. Content Studio (Consent-Gated Cross-Lingual Caregiver Voice Note): `POST /voices/clone` (`client.voice_cloning.convert` stateless inline `ref_audio`)
+  10. Voice Agents (Samvaad): `sarvam-conv-ai-sdk` (`SarvamOnStartTool`, `SarvamTool`, `SarvamOnEndTool`, `AsyncSamvaadAgent`) + mid-call HTTPS & Standard Webhooks endpoints
+  11. Cowork (Managed Agents & Remote HTTP MCP): `sarvam-managed-agents` (`SarvamManagedAgents`, `AgentSpec`, `cowork/SKILL.md`, and Streamable HTTP `POST /mcp`)
 """
 
 from __future__ import annotations
@@ -79,6 +82,8 @@ class SarvamGateway:
             "doc_ai_calls": 0,
             "token_factory_calls": 0,
             "sarvam_105b_calls": 0,
+            "voice_agent_calls": 0,
+            "cowork_agent_calls": 0,
             "cache_hits": 0,
         }
         self._init_db()
@@ -102,6 +107,10 @@ class SarvamGateway:
     def has_key(self, override_key: str | None = None) -> bool:
         return bool(self._resolve_key(override_key))
 
+    def record_external_call(self, stat_key: str) -> None:
+        with self._lock:
+            self._stats[stat_key] = self._stats.get(stat_key, 0) + 1
+
     def get_telemetry(self) -> dict[str, Any]:
         with self._lock:
             return {
@@ -117,6 +126,8 @@ class SarvamGateway:
                     "Mayura / Sarvam Translate",
                     "Token Factory (Gemma 4 / GLM 5.3 Flash / EmbeddingGemma-2)",
                     "Sarvam 105B",
+                    "Voice Agents (Samvaad / sarvam-conv-ai-sdk)",
+                    "Cowork (Managed Agents & Remote HTTP MCP / sarvam-managed-agents)",
                 ],
                 "calls": dict(self._stats),
             }

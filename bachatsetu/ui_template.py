@@ -15,11 +15,11 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.3 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.4 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
-<meta property="og:description" content="Salt-exact PMBJP Jan Aushadhi generic prices across 253,973 Indian brands, 22,306 official PIN-code Kendra pharmacies & 4,693 state-locked myScheme subsidies · Powered by 7 Sarvam AI APIs + Samyama Graph.">
+<meta property="og:description" content="Salt-exact PMBJP Jan Aushadhi generic prices across 253,973 Indian brands, 22,306 official PIN-code Kendra pharmacies & 4,693 state-locked myScheme subsidies · Powered by all 11 Sarvam AI Products + Samyama Graph.">
 <meta property="og:url" content="https://bachatsetu.azurewebsites.net/">
 <meta property="og:image" content="https://bachatsetu.azurewebsites.net/preview.gif">
 <meta property="og:video" content="https://bachatsetu.azurewebsites.net/demo.mp4">
@@ -520,6 +520,7 @@ input:focus, select:focus, textarea:focus {
     </div>
     <div class="nav-pills">
       <button class="nav-btn active" onclick="openModal(null)"><span class="status-dot"></span>Calculator</button>
+      <button class="nav-btn" onclick="openModal('agentsModal')">🤖 Cowork &amp; Voice Agents</button>
       <button class="nav-btn" onclick="openModal('videoModal')">🎬 Walkthrough &amp; Deck</button>
       <button class="nav-btn" onclick="openModal('evalModal')">📊 1,000-Query Benchmark</button>
       <button class="nav-btn" onclick="openModal('guideModal')">❓ Guide &amp; Safety FAQ</button>
@@ -650,6 +651,51 @@ input:focus, select:focus, textarea:focus {
 </main>
 
 <div class="toast-msg" id="toastMsg"></div>
+
+<!-- SARVAM COWORK (MANAGED AGENTS + REMOTE HTTP MCP) & VOICE AGENTS (SAMVAAD) MODAL -->
+<div class="modal-backdrop" id="agentsModal" onclick="if(event.target===this)openModal(null)">
+  <div class="modal-box" style="max-width:780px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0;font-size:19px">🤖 Sarvam Cowork &amp; Samvaad Voice Agents Hub (11/11 Stack)</h2>
+      <button class="rm-btn" onclick="openModal(null)">✕</button>
+    </div>
+    <p style="font-size:13px;color:#475569;margin-top:0">
+      Test live autonomous <b>Sarvam Cowork Managed Agents</b> (<code>sarvam-managed-agents</code> + <code>cowork/SKILL.md</code> + Streamable HTTP <code>POST /mcp</code>) and <b>Sarvam Voice Agents (Samvaad)</b> (<code>sarvam-conv-ai-sdk</code> typed lifecycle tools) directly on your active family basket:
+    </p>
+
+    <div style="background:#F8FAFF;border:1px solid #C7D2FE;border-radius:14px;padding:14px 16px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div>
+          <span class="badge-pill prism">Product #11 · Sarvam Cowork</span>
+          <b style="font-size:14.5px;margin-left:6px">Recurring Monthly Refill &amp; Subsidy Auditor + Remote HTTP MCP</b>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn-secondary" style="font-size:12px;padding:6px 11px" onclick="copyMcpConnectorConfig()">📋 Copy Remote MCP JSON</button>
+          <button class="btn-primary" id="coworkRunBtn" style="width:auto;font-size:12.5px;padding:7px 14px" onclick="runCoworkLiveAudit()">▶ Run Live Cowork Agent Audit</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#475569">
+        Remote Streamable HTTP MCP URL: <code>https://bachatsetu.azurewebsites.net/mcp</code> · Workspace Skill: <code>bachatsetu-household-savings-auditor</code> (<a href="/api/cowork/skill" target="_blank" rel="noopener" style="color:var(--brand)">inspect SKILL.md ↗</a>)
+      </div>
+      <div id="coworkResultBox" style="display:none;margin-top:10px;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:11px 13px;font-size:12.5px;white-space:pre-wrap;max-height:240px;overflow-y:auto"></div>
+    </div>
+
+    <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:14px;padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div>
+          <span class="badge-pill ok">Product #10 · Voice Agents (Samvaad)</span>
+          <b style="font-size:14.5px;margin-left:6px">Regional Helpline Turn (<code>sarvam-conv-ai-sdk</code>)</b>
+        </div>
+        <button class="btn-primary" id="samvaadRunBtn" style="width:auto;font-size:12.5px;padding:7px 14px;background:#059669" onclick="runSamvaadLiveTurn()">📞 Run Samvaad Helpline Turn</button>
+      </div>
+      <div style="font-size:12px;color:#065F46;margin-bottom:8px">
+        Executes typed <code>SarvamOnStartTool</code> (25 pharma hotwords) → <code>BachatSetuVerifyMedicineSamvaadTool(SarvamTool)</code> → state transition (<code>collect_prescription → present_savings</code>) → regional spoken reply + <code>SarvamOnEndTool</code>.
+      </div>
+      <input type="text" id="samvaadQueryInput" value="Glycomet-GP 2 30 tablets, Telma 40 30 tablets, and Augmentin DDS Suspension 1 bottle" style="font-size:12.5px;margin-bottom:6px">
+      <div id="samvaadResultBox" style="display:none;margin-top:8px;background:#FFFFFF;border:1px solid #A7F3D0;border-radius:10px;padding:11px 13px;font-size:12.5px"></div>
+    </div>
+  </div>
+</div>
 
 <!-- WALKTHROUGH VIDEO & PDF DECK MODAL -->
 <div class="modal-backdrop" id="videoModal" onclick="if(event.target===this)openModal(null)">
@@ -1037,6 +1083,9 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
         </button>
         <button class="btn-doc-note" onclick="openModal('caregiverModal')">
           👨‍👩‍👧 Caregiver Voice (Clone)
+        </button>
+        <button class="btn-doc-note" onclick="openModal('agentsModal')">
+          🤖 Cowork &amp; Samvaad Agents
         </button>
         <button class="btn-doc-note" onclick="requestDoctorChecklist()">
           📋 Doctor Checklist (Sarvam 105B)
@@ -1463,6 +1512,88 @@ async function scanSamplePdfInvoice() {
   const r = await fetch('/sample_invoice.pdf');
   const blob = await r.blob();
   await submitBillBlob(blob, 'chennai_600004_pharmacy_invoice.pdf');
+}
+
+function copyMcpConnectorConfig() {
+  const cfg = JSON.stringify({
+    type: "mcp",
+    server_label: "bachatsetu",
+    transport: {
+      type: "http",
+      server_url: window.location.origin + "/mcp"
+    }
+  }, null, 2);
+  navigator.clipboard.writeText(cfg).then(() => showToast('Copied Sarvam Cowork Remote HTTP MCP connector JSON!'));
+}
+
+async function runCoworkLiveAudit() {
+  const btn = document.getElementById('coworkRunBtn');
+  const box = document.getElementById('coworkResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Running Cowork Agent on Sarvam Cloud…';
+  box.style.display = 'block';
+  box.textContent = 'Dispatching AgentSpec + @function_tool bindings + cowork/SKILL.md to Sarvam Cowork (chat.sarvam.ai)…';
+  try {
+    const payload = {
+      items: BASKET,
+      state: document.getElementById('stateSelect').value,
+      pin_code: document.getElementById('pinInput').value.trim() || '110001',
+      age: Number(document.getElementById('ageInput').value) || 72,
+      electricity_monthly_inr: Number(document.getElementById('elecInput').value) || 2400,
+      target_language: document.getElementById('langSelect').value
+    };
+    const r = await fetch('/api/cowork/audit', {method: 'POST', headers: apiHeaders(true), body: JSON.stringify(payload)});
+    const d = await r.json();
+    const toolsStr = (d.tool_invocations || []).map(t => t.tool).join(' → ');
+    box.innerHTML = `<div style="font-size:11.5px;font-weight:700;color:#4338CA;margin-bottom:6px">` +
+      `✓ Mode: ${esc(d.mode)} · Tools invoked: ${esc(toolsStr || 'none')} · ${d.wall_ms || 0} ms` +
+      (d.cowork_skill_id ? ` · Skill ID: <code>${esc(d.cowork_skill_id)}</code>` : '') +
+      `</div><div>${esc(d.audit_markdown || JSON.stringify(d, null, 2))}</div>`;
+  } catch (err) {
+    box.textContent = 'Cowork audit error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '▶ Run Live Cowork Agent Audit';
+  }
+}
+
+async function runSamvaadLiveTurn() {
+  const btn = document.getElementById('samvaadRunBtn');
+  const box = document.getElementById('samvaadResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Running Samvaad Turn…';
+  box.style.display = 'block';
+  box.textContent = 'Running SarvamOnStartTool → BachatSetuVerifyMedicineSamvaadTool → Bulbul TTS → SarvamOnEndTool…';
+  try {
+    const payload = {
+      caller_utterance: document.getElementById('samvaadQueryInput').value.trim(),
+      state: document.getElementById('stateSelect').value,
+      pin_code: document.getElementById('pinInput').value.trim() || '110001',
+      language_code: document.getElementById('langSelect').value,
+      synthesize_audio: true
+    };
+    const r = await fetch('/api/samvaad/turn', {method: 'POST', headers: apiHeaders(true), body: JSON.stringify(payload)});
+    const d = await r.json();
+    if (d.audio_base64) {
+      if (currentAudio) currentAudio.pause();
+      currentAudio = new Audio('data:' + (d.audio_mime || 'audio/mpeg') + ';base64,' + d.audio_base64);
+      currentAudio.play().catch(() => {});
+    }
+    const V = d.agent_variables || {};
+    box.innerHTML = `
+      <div style="font-size:11.5px;font-weight:800;color:#059669;margin-bottom:5px">
+        ✓ SDK: <code>${esc(d.sdk)}</code> · State: <code>${esc(d.state_transition)}</code> · Hotwords: <b>${d.speech_hotwords_count}</b> · ${d.wall_ms} ms
+      </div>
+      <div style="font-size:12.5px;margin-bottom:6px"><b>Spoken Agent Reply (${esc(d.language)}):</b> ${esc(d.agent_spoken_reply)}</div>
+      <div style="font-size:11.5px;color:#334155;background:#F8FAFC;padding:8px 10px;border-radius:8px;font-family:'JetBrains Mono',monospace">
+        verified_match_count=${V.verified_match_count} | safety_blocked_count=${V.safety_blocked_count} | annual_savings_inr=₹${V.annual_savings_inr} | nearest_kendra=${esc(V.nearest_kendra_code)}
+      </div>`;
+  } catch (err) {
+    box.textContent = 'Samvaad turn error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📞 Run Samvaad Helpline Turn';
+  }
 }
 
 function renderEvalModal() {

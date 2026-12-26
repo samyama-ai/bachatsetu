@@ -6,3 +6,5 @@ numpy>=1.26.0
 transformers>=4.44.0
 sentencepiece>=0.2.0
 sarvamai>=0.1.52
+sarvam-managed-agents>=0.2.0
+sarvam-conv-ai-sdk>=1.1.1

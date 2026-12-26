@@ -21,6 +21,7 @@ RUN mkdir -p /app/e5_small_model && \
 
 COPY --chown=user:user app.py README.md LICENSE .env.example /app/
 COPY --chown=user:user bachatsetu /app/bachatsetu
+COPY --chown=user:user cowork /app/cowork
 COPY --chown=user:user data /app/data
 COPY --chown=user:user evaluation /app/evaluation
 COPY --chown=user:user extra /app/extra
