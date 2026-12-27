@@ -15,7 +15,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.4 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.5 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
@@ -684,9 +684,12 @@ input:focus, select:focus, textarea:focus {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <div>
           <span class="badge-pill ok">Product #10 · Voice Agents (Samvaad)</span>
-          <b style="font-size:14.5px;margin-left:6px">Regional Helpline Turn (<code>sarvam-conv-ai-sdk</code>)</b>
+          <b style="font-size:14.5px;margin-left:6px">Deployed Helpline Agent (<code>BachatSetu--27d62cec-b603</code>)</b>
         </div>
-        <button class="btn-primary" id="samvaadRunBtn" style="width:auto;font-size:12.5px;padding:7px 14px;background:#059669" onclick="runSamvaadLiveTurn()">📞 Run Samvaad Helpline Turn</button>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn-secondary" id="samvaadMintBtn" style="font-size:12px;padding:6px 11px" onclick="mintLiveSamvaadCallSession()">📡 Mint Live WSS Call Session</button>
+          <button class="btn-primary" id="samvaadRunBtn" style="width:auto;font-size:12.5px;padding:7px 14px;background:#059669" onclick="runSamvaadLiveTurn()">📞 Run Samvaad Helpline Turn</button>
+        </div>
       </div>
       <div style="font-size:12px;color:#065F46;margin-bottom:8px">
         Executes typed <code>SarvamOnStartTool</code> (25 pharma hotwords) → <code>BachatSetuVerifyMedicineSamvaadTool(SarvamTool)</code> → state transition (<code>collect_prescription → present_savings</code>) → regional spoken reply + <code>SarvamOnEndTool</code>.
@@ -1037,6 +1040,52 @@ function downloadSavingsCsv() {
   showToast('Downloaded verified family savings CSV!');
 }
 
+function downloadRefillCalendarIcs() {
+  if (!LAST_ANALYSIS || !LAST_ANALYSIS.line_items) return;
+  const T = LAST_ANALYSIS.totals || {};
+  const ks = (LAST_ANALYSIS.nearby_kendras && LAST_ANALYSIS.nearby_kendras.results) || [];
+  const k0 = ks[0] || {};
+  const locStr = k0.code ? `${k0.code} - ${k0.address}, ${k0.district} ${k0.pin}` : (LAST_ANALYSIS.state || 'Nearest PMBJP Jan Aushadhi Kendra');
+  const medLines = (LAST_ANALYSIS.line_items || []).map(it => {
+    if (it.status === 'EXACT_VERIFIED') {
+      return `• ${it.brand.name} -> PMBJP #${it.pmbjp_generic.drug_code} ${it.pmbjp_generic.generic_name} (Rs.${it.monthly_pmbjp_inr}/mo, save Rs.${it.monthly_savings_inr}/mo)`;
+    }
+    return `• ${it.input_name}: ${it.safety_badge} (Keep doctor-prescribed brand)`;
+  }).join('\\n');
+  const now = new Date();
+  const next1 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 4, 30, 0));
+  const next1End = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 5, 0, 0));
+  const fmtDt = d => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const desc = `2027 Resolution: Save Rs.${T.annual_medicine_savings_inr}/yr (${T.savings_pct}% off) safely via BachatSetu!\\nMonthly Budget: Rs.${T.monthly_brand_inr} -> Rs.${T.monthly_pmbjp_inr}\\n\\n${medLines}\\n\\nVerify live: https://bachatsetu.azurewebsites.net`;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Samyama.AI//BachatSetu 2027 Resolution Refill Planner//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:bachatsetu-refill-${Date.now()}@samyama.ai`,
+    `DTSTAMP:${fmtDt(now)}`,
+    `DTSTART:${fmtDt(next1)}`,
+    `DTEND:${fmtDt(next1End)}`,
+    'RRULE:FREQ=MONTHLY;COUNT=12',
+    `SUMMARY:💊 BachatSetu Jan Aushadhi Monthly Refill (Save ₹${Math.round(T.monthly_medicine_savings_inr || (T.annual_medicine_savings_inr/12) || 0)}/mo)`,
+    `LOCATION:${locStr.replace(/[,;]/g, ' ')}`,
+    `DESCRIPTION:${desc}`,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+  const blob = new Blob([ics], {type: 'text/calendar;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'bachatsetu_2027_monthly_refill_resolution.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Downloaded 12-month 2027 Refill Calendar Reminder (.ics)!');
+}
+
 function renderAnalysisResults(data, extraHeaderHtml = '') {
   const area = document.getElementById('resultsArea');
   if (data.abstained) {
@@ -1095,6 +1144,9 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
         </button>
         <button class="btn-doc-note" onclick="downloadSavingsCsv()">
           📥 Export CSV
+        </button>
+        <button class="btn-doc-note" onclick="downloadRefillCalendarIcs()">
+          📅 2027 Refill Reminder (.ics)
         </button>
         <button class="btn-doc-note" onclick="window.print()">
           🖨️ Print / Save PDF
@@ -1554,6 +1606,35 @@ async function runCoworkLiveAudit() {
   } finally {
     btn.disabled = false;
     btn.textContent = '▶ Run Live Cowork Agent Audit';
+  }
+}
+
+async function mintLiveSamvaadCallSession() {
+  const btn = document.getElementById('samvaadMintBtn');
+  const box = document.getElementById('samvaadResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Minting Live WSS Session…';
+  box.style.display = 'block';
+  try {
+    const r = await fetch('/api/samvaad/call-url?interaction_type=call', {method: 'POST', headers: apiHeaders(false)});
+    const d = await r.json();
+    if (!d.ok) {
+      box.innerHTML = `<div style="color:#B45309">⚠️ ${esc(d.error || 'Could not mint call session')}</div>`;
+      return;
+    }
+    const maskedWs = String(d.url || '').slice(0, 56) + '…';
+    box.innerHTML = `
+      <div style="font-size:11.5px;font-weight:800;color:#059669;margin-bottom:5px">
+        ✓ Live Samvaad App <code>${esc(d.app_id)}</code> Minted Single-Use Real-Time Call Session (Zero Key Exposure)
+      </div>
+      <div style="font-size:11.5px;color:#334155;background:#F8FAFC;padding:8px 10px;border-radius:8px;font-family:'JetBrains Mono',monospace">
+        reference_id=${esc(d.reference_id)} | expires_at=${esc(d.expires_at)}<br>ws_endpoint=${esc(maskedWs)}
+      </div>`;
+  } catch (err) {
+    box.textContent = 'Samvaad mint error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📡 Mint Live WSS Call Session';
   }
 }
 

@@ -314,6 +314,7 @@ def run_cowork_household_audit(
 MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "name": "verify_medicine_basket",
+        "title": "Verify Indian Medicine Basket & PMBJP Generic Savings",
         "description": (
             "Verify exact multi-salt + strength + dosage-form PMBJP Jan Aushadhi generic medicine equivalents, "
             "Sarvam Prism clinical safety gates, per-unit Rupee savings, nearby PIN-code Kendras, and state subsidies."
@@ -331,10 +332,13 @@ MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "language_code": {"type": "string", "description": "Target summary language code (e.g., 'en-IN', 'hi-IN', 'ta-IN').", "default": "en-IN"},
             },
             "required": ["medicine_query"],
+            "additionalProperties": False,
         },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
     {
         "name": "find_jan_aushadhi_kendras",
+        "title": "Find Nearest Official PMBJP Jan Aushadhi Kendra Stores",
         "description": "Locate official Government of India PMBJP Jan Aushadhi Kendra pharmacies across 22,306 stores by 6-digit PIN code or State/city.",
         "inputSchema": {
             "type": "object",
@@ -344,10 +348,13 @@ MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "query": {"type": "string", "description": "Optional district, locality, or street keyword.", "default": ""},
                 "limit": {"type": "integer", "description": "Max stores to return (1-15).", "default": 5},
             },
+            "additionalProperties": False,
         },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
     {
         "name": "match_household_subsidies",
+        "title": "Match State-Locked Household Health & Solar Subsidies",
         "description": "Discover hard jurisdiction-locked Central and State myScheme health insurance, senior citizen, and PM Surya Ghar rooftop solar subsidies (0 cross-state leaks).",
         "inputSchema": {
             "type": "object",
@@ -357,7 +364,9 @@ MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "electricity_monthly_inr": {"type": "number", "description": "Monthly household electricity bill in INR.", "default": 2400},
             },
             "required": ["state"],
+            "additionalProperties": False,
         },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
 ]
 

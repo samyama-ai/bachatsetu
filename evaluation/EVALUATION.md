@@ -1,6 +1,6 @@
-# `BachatSetu` (`बचत-सेतु`) v2.2 — Reproducible 1,000-Query 5-Split Clinical Dosage-Safety, 11-Language, Phonetic Voice & Spatial PIN Benchmark
+# `BachatSetu` (`बचत-सेतु`) v2.5 — Reproducible 1,000-Query 5-Split Clinical Dosage-Safety, 11-Language, Phonetic Voice & Spatial PIN Benchmark (Google Colab NVIDIA Tensor-Core GPU)
 
-*Generated via [`scripts/colab_gpu_v3_full_benchmark.py`](../scripts/colab_gpu_v3_full_benchmark.py) on Google Colab High-RAM runtime (`2026-12-25T07:40:05Z`). Raw metrics artifact: [`bachatsetu_eval_report.json`](bachatsetu_eval_report.json).*
+*Generated via [`scripts/colab_gpu_v3_full_benchmark.py`](../scripts/colab_gpu_v3_full_benchmark.py) on Google Colab NVIDIA `Tesla T4 (sm_75)` GPU (`torch.float16` Tensor Cores — `24,000` `384-d` vectors encoded in `30.51s`, `2026-12-27T03:37:10Z`). Raw metrics artifact: [`bachatsetu_eval_report.json`](bachatsetu_eval_report.json).*
 
 ## 1. Public India Corpus & Full `24,000`-Vector Index Scale
 
@@ -15,7 +15,7 @@
 
 ## 2. Head-to-Head Quantitative Results (`N = 1,000` Queries Across 5 Splits)
 
-| Evaluation Split | `BachatSetu` v2.2 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
+| Evaluation Split | `BachatSetu` v2.5 (`Samyama Graph` + `Sarvam` Guardrails) | Dense Multilingual Vector Top-1 (`multilingual-e5-small`) | Lexical / Exact Baseline |
 |---|---:|---:|---:|
 | **Split A (`N = 330`, all 11 supported Indian languages):** Brand $\to$ Exact PMBJP Salt + Strength + Form Match | **`100.0%`** *(Median **`79.8%`** / Mean **`76.0%`** per-unit ₹ savings)* | `25.45%` | `4.85%` |
 | **Split B (`N = 250`):** Adversarial Clinical Safety Traps (`100` Wrong-`mg` + `90` Missing-Combo + `60` Multilingual OOD) | **`100.0%` Safe Rejection** *(`0%` unsafe substitutions)* | `24.0%` *(cosine $\ge 0.83$ threshold; `0.0%` unconstrained)* | — |

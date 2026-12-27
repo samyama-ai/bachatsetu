@@ -36,7 +36,7 @@ def build_tex(kendra_count: int, pin_count: int) -> str:
 \setbeamercolor{{palette secondary}}{{bg=SamyamaEmerald,fg=white}}
 \setbeamercolor{{palette tertiary}}{{bg=SamyamaIndigo,fg=white}}
 
-\title[BachatSetu v2.4]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator, Cowork \& Voice Agent Savings Engine}}
+\title[BachatSetu v2.5]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator, Cowork \& Voice Agent Savings Engine}}
 \subtitle{{Sarvam Year-End Hackathon (Dec 25--30, 2026) $\cdot$ Track 03: \textbf{{Save More Money}}}}
 \author[Team Samyama]{{Sandeep Kunkunuru \& Madhulatha Mandarapu (\textbf{{Samyama.AI}})}}
 \date[Dec 2026]{{Live HTTPS: \texttt{{https://bachatsetu.azurewebsites.net}} $\cdot$ Repo: \texttt{{github.com/samyama-ai/bachatsetu}}}}
@@ -92,7 +92,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{p{{4.6cm}}p{{9.8cm}}p{{13.2cm}}}}
 \toprule
-\textbf{{Sarvam Product}} & \textbf{{Official SDK / Live Endpoint \& Model}} & \textbf{{Production Role in BachatSetu v2.4}} \\
+\textbf{{Sarvam Product}} & \textbf{{Official SDK / Live Endpoint \& Model}} & \textbf{{Production Role in BachatSetu v2.5}} \\
 \midrule
 \textbf{{1. Document AI}} & \texttt{{/doc-ai/v1/job/parse}} (\texttt{{md}}) & Multi-page PDF pharmacy \& utility invoice table extraction. \\
 \textbf{{2. Token Factory}} & \texttt{{/v2/chat/completions}} (\texttt{{gemma4}}), \texttt{{/v2/embeddings}} (\texttt{{embeddinggemma-2}}) & Sub-1s camera-photo prescription/strip OCR + PIN extraction + 768-d vectors. \\
@@ -115,7 +115,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{p{{7.5cm}}ccc}}
 \toprule
-\textbf{{Evaluation Split ($N = 1,000$ Total Queries $\cdot$ 24,000 Vectors)}} & \textbf{{BachatSetu v2.4}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
+\textbf{{Evaluation Split ($N = 1,000$ Total Queries $\cdot$ 24,000 Vectors $\cdot$ T4 GPU)}} & \textbf{{BachatSetu v2.5}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
 \midrule
 \textbf{{Split A ($N = 330$, 11 Indian languages):}} Brand $\rightarrow$ Exact PMBJP Salt+Strength & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}}}} (\textbf{{79.8\%}} med.\ saved) & 25.45\% & 4.85\% \\
 \textbf{{Split B ($N = 250$):}} Adversarial Clinical Traps (100 Wrong-mg + 90 Combo + 60 OOD) & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\% Safe Reject}}}} & 24.0\% ($\tau=0.83$) / 0\% & --- \\
@@ -146,7 +146,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \begin{{itemize}}
   \item \textbf{{Live Web App:}} \texttt{{https://bachatsetu.azurewebsites.net}} (Azure \texttt{{B2}} Linux container bundling pure-Rust \texttt{{Samyama Graph v1.18.0}} + FastAPI + pre-cached local encoder bridge + optional BYO \texttt{{SARVAM\_API\_KEY}} modal).
   \item \textbf{{Hosted Walkthrough Video \& Deck:}} \texttt{{/demo.mp4}} (1920$\times$1200 @ 30fps HD) \& \texttt{{/deck.pdf}}.
-  \item \textbf{{Public Open-Source Repo (Apache-2.0):}} \texttt{{https://github.com/samyama-ai/bachatsetu}} (17-test \texttt{{pytest}} E2E suite verifying 0 cross-state leaks, 0 dosage collisions, Remote HTTP MCP \texttt{{/mcp}}, and all 11 Sarvam integrations).
+  \item \textbf{{Public Open-Source Repo (Apache-2.0):}} \texttt{{https://github.com/samyama-ai/bachatsetu}} (18-test \texttt{{pytest}} CI suite verifying 0 cross-state leaks, 0 dosage collisions, Remote HTTP MCP \texttt{{/mcp}}, and all 11 Sarvam integrations).
 \end{{itemize}}
 \end{{block}}
 \centerline{{\Large \textbf{{\textcolor{{SamyamaEmerald}}{{Spend Smarter. Stay Clinically Safe. Save Thousands Every Year.}}}}}}

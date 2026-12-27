@@ -346,7 +346,7 @@ def main() -> None:
 
     report = {
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "version": "2.1.0",
+        "version": "2.5.0",
         "gpu_device": dev_label,
         "gpu_dtype": str(dtype),
         "embedding_seconds": enc_secs,

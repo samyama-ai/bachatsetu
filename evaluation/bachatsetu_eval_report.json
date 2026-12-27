@@ -1,9 +1,9 @@
 {
-  "generated_at_utc": "2026-12-25T07:40:05Z",
-  "version": "2.1.0",
-  "gpu_device": "Colab High-RAM CPU",
-  "gpu_dtype": "torch.float32",
-  "embedding_seconds": 151.48,
+  "generated_at_utc": "2026-12-27T03:37:10Z",
+  "version": "2.5.0",
+  "gpu_device": "Tesla T4 (sm_75)",
+  "gpu_dtype": "torch.float16",
+  "embedding_seconds": 30.51,
   "total_vectors_384d_fp16": 24000,
   "dataset_scale": {
     "total_indian_brands_scanned": 253973,

@@ -48,6 +48,8 @@ from bachatsetu.graph_engine import (
 from bachatsetu.sample_bills import SAMPLE_BILLS, SAMPLE_VOICE_QUERIES
 from bachatsetu.samvaad_voice_agent import (
     execute_samvaad_helpline_turn,
+    get_samvaad_live_settings,
+    mint_samvaad_single_use_call_url,
     verify_standard_webhook_hmac,
 )
 from bachatsetu.sarvam_client import SUPPORTED_LANGUAGES
@@ -89,8 +91,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.4.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
-    version="2.4.0",
+    title="BachatSetu (बचत-सेतु) v2.5.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
+    version="2.5.0",
     lifespan=_lifespan,
 )
 
@@ -230,9 +232,13 @@ def healthz() -> dict[str, Any]:
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
         "mcp_connector": {
             "url": PUBLIC_MCP_URL,
+            "cowork_mcp_app_id": "01MATSA0E74357CPV6TC5N4DMS",
+            "cowork_agent_id": "01MARMSQ2WQA6667NR1NF2X3AQ",
+            "cowork_skill_id": "01MARMSPJEPC7P598JYDPWYXNG",
             "tools": [t["name"] for t in MCP_TOOLS_SCHEMA],
             "cowork_skill": COWORK_SKILL_NAME,
         },
+        "samvaad_voice_agent": get_samvaad_live_settings(),
         "assets": {
             "demo_mp4": DEMO_VIDEO_PATH.exists(),
             "deck_pdf": DECK_PDF_PATH.exists(),
@@ -322,6 +328,24 @@ def api_samvaad_verify_medicine_tool(req: SamvaadVerifyMedicineToolRequest, requ
         "nearest_kendra_address": f"{first_k.get('address', '')}, {first_k.get('district', '')} {first_k.get('pin', '')}".strip(", "),
         "speakable_reply": res.get("localized_summary") or res.get("english_summary", ""),
     }
+
+
+@app.get("/api/samvaad/settings")
+def api_samvaad_settings() -> dict[str, Any]:
+    """Return deployed Samvaad Voice Agent status (`BachatSetu--27d62cec-b603`) without exposing `SARVAM_AGENT_KEY`."""
+    return get_samvaad_live_settings()
+
+
+@app.post("/api/samvaad/call-url")
+def api_samvaad_mint_call_url(request: Request, interaction_type: str = "call") -> JSONResponse:
+    """Mint a single-use `wss://apps.sarvam.ai/...` live session URL for browser callers (`cache-control: no-store`)."""
+    _check_rate_limit(_client_ip(request))
+    res = mint_samvaad_single_use_call_url(engine, interaction_type=interaction_type)
+    return JSONResponse(
+        status_code=200 if res.get("ok") else 503,
+        content=res,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.post("/api/samvaad/turn")
@@ -421,20 +445,36 @@ def mcp_discovery() -> dict[str, Any]:
     }
 
 
+@app.options("/mcp")
+def mcp_cors_preflight() -> Response:
+    return Response(
+        status_code=204,
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Accept, MCP-Protocol-Version",
+        },
+    )
+
+
 @app.post("/mcp")
 async def mcp_streamable_http(request: Request):
     """Spec-compliant Remote Streamable HTTP MCP endpoint for Sarvam Cowork & Managed Agents."""
     _check_rate_limit(_client_ip(request))
     payload = await request.json()
+    mcp_headers = {
+        "Access-Control-Allow-Origin": "*",
+        "MCP-Protocol-Version": request.headers.get("mcp-protocol-version", "2025-03-26"),
+    }
     if isinstance(payload, list):
         responses = [r for item in payload if (r := handle_mcp_jsonrpc(engine, item)) is not None]
         if not responses:
-            return Response(status_code=202)
-        return JSONResponse(status_code=200, content=responses)
+            return Response(status_code=202, headers=mcp_headers)
+        return JSONResponse(status_code=200, content=responses, headers=mcp_headers)
     resp = handle_mcp_jsonrpc(engine, payload)
     if resp is None:
-        return Response(status_code=202)
-    return JSONResponse(status_code=200, content=resp)
+        return Response(status_code=202, headers=mcp_headers)
+    return JSONResponse(status_code=200, content=resp, headers=mcp_headers)
 
 
 @app.post("/api/analyze")

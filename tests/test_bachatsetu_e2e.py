@@ -423,8 +423,11 @@ def test_remote_http_mcp_connector_and_cowork_skill_endpoint() -> None:
 
     r_list = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert r_list.status_code == 200
-    tool_names = {t["name"] for t in r_list.json()["result"]["tools"]}
+    assert r_list.headers.get("access-control-allow-origin") == "*"
+    tools_out = r_list.json()["result"]["tools"]
+    tool_names = {t["name"] for t in tools_out}
     assert {"verify_medicine_basket", "find_jan_aushadhi_kendras", "match_household_subsidies"} <= tool_names
+    assert all(t.get("annotations", {}).get("readOnlyHint") is True for t in tools_out)
 
     r_call = client.post(
         "/mcp",
@@ -470,6 +473,20 @@ def test_remote_http_mcp_connector_and_cowork_skill_endpoint() -> None:
     assert da["ok"] is True
     assert da["totals"]["verified_match_count"] == 2
     assert "PMBJK" in da["audit_markdown"]
+
+
+def test_deployed_samvaad_settings_docs_and_gpu_eval_artifact() -> None:
+    """Verify deployed Samvaad settings (`BachatSetu--27d62cec-b603`), setup guides, and Colab GPU eval artifact."""
+    import json
+
+    r_st = client.get("/api/samvaad/settings")
+    assert r_st.status_code == 200
+    dst = r_st.json()
+    assert dst["app_id"] == "BachatSetu--27d62cec-b603"
+    assert (ROOT / "docs" / "voice-agent.md").exists()
+    assert (ROOT / "docs" / "cowork.md").exists()
+    ev = json.loads((ROOT / "evaluation" / "bachatsetu_eval_report.json").read_text(encoding="utf-8"))
+    assert any(g in ev.get("gpu_device", "") for g in ("T4", "A100", "L4", "G4"))
 
 
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:

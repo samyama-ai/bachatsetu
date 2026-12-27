@@ -20,8 +20,11 @@ import base64
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import json
 import os
 import time
+import urllib.error
+import urllib.request
 import uuid
 from typing import Any
 
@@ -395,3 +398,66 @@ def verify_standard_webhook_hmac(
             if hmac.compare_digest(cand, expected_b64):
                 return True
     return False
+
+
+DEFAULT_SAMVAAD_ORG_ID = "01a2a22e-79b7-74d9-b78c-3f49b306c955"
+DEFAULT_SAMVAAD_WORKSPACE_ID = "01a2a22e-79bc-71cb-9fb2-faea67abb89f"
+DEFAULT_SAMVAAD_APP_ID = "BachatSetu--27d62cec-b603"
+
+
+def get_samvaad_live_settings() -> dict[str, Any]:
+    """Return public metadata for the deployed Samvaad Voice Agent (`SARVAM_AGENT_KEY` never leaves the server)."""
+    org_id = os.environ.get("SAMVAAD_ORG_ID", DEFAULT_SAMVAAD_ORG_ID).strip()
+    ws_id = os.environ.get("SAMVAAD_WORKSPACE_ID", DEFAULT_SAMVAAD_WORKSPACE_ID).strip()
+    app_id = os.environ.get("SAMVAAD_APP_ID", DEFAULT_SAMVAAD_APP_ID).strip()
+    has_agent_key = bool(os.environ.get("SARVAM_AGENT_KEY", "").strip())
+    return {
+        "ready": bool(org_id and ws_id and app_id and has_agent_key),
+        "org_id": org_id,
+        "workspace_id": ws_id,
+        "app_id": app_id,
+        "agent_name": "BachatSetu Jan Aushadhi Helpline",
+    }
+
+
+def mint_samvaad_single_use_call_url(engine: Any, interaction_type: str = "call") -> dict[str, Any]:
+    """Mint a single-use `wss://apps.sarvam.ai/...` session URL for the deployed Samvaad Voice Agent."""
+    st = get_samvaad_live_settings()
+    agent_key = os.environ.get("SARVAM_AGENT_KEY", "").strip()
+    if not st["ready"] or not agent_key:
+        return {
+            "ok": False,
+            "ready": False,
+            "app_id": st["app_id"],
+            "error": "SARVAM_AGENT_KEY is not configured on this server; see docs/voice-agent.md.",
+        }
+    itype = "text" if interaction_type == "text" else "call"
+    endpoint = (
+        f"https://apps.sarvam.ai/api/app-runtime/orgs/{st['org_id']}"
+        f"/workspaces/{st['workspace_id']}/apps/{st['app_id']}/url?interaction_type={itype}"
+    )
+    req = urllib.request.Request(
+        endpoint,
+        headers={"x-api-key": agent_key, "User-Agent": "BachatSetu/2.5.0"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        ws_url = str(data.get("url") or "")
+        if not ws_url.startswith("wss://"):
+            return {"ok": False, "ready": True, "error": "Unexpected response from Samvaad app-runtime."}
+        engine.sarvam.record_external_call("voice_agent_calls")
+        return {
+            "ok": True,
+            "ready": True,
+            "app_id": st["app_id"],
+            "interaction_type": itype,
+            "url": ws_url,
+            "reference_id": data.get("reference_id"),
+            "expires_at": data.get("expires_at"),
+        }
+    except urllib.error.HTTPError as exc:
+        return {"ok": False, "ready": True, "error": f"Samvaad HTTP {exc.code}"}
+    except Exception as exc:
+        return {"ok": False, "ready": True, "error": f"Samvaad connection error: {type(exc).__name__}"}
