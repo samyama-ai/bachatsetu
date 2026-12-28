@@ -36,7 +36,7 @@ def build_tex(kendra_count: int, pin_count: int) -> str:
 \setbeamercolor{{palette secondary}}{{bg=SamyamaEmerald,fg=white}}
 \setbeamercolor{{palette tertiary}}{{bg=SamyamaIndigo,fg=white}}
 
-\title[BachatSetu v2.5]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator, Cowork \& Voice Agent Savings Engine}}
+\title[BachatSetu v2.6]{{\textbf{{BachatSetu}} (Bachat-Setu): Multilingual Indian Medicine Bill, Store Locator, Cowork \& Voice Agent Savings Engine}}
 \subtitle{{Sarvam Year-End Hackathon (Dec 25--30, 2026) $\cdot$ Track 03: \textbf{{Save More Money}}}}
 \author[Team Samyama]{{Sandeep Kunkunuru \& Madhulatha Mandarapu (\textbf{{Samyama.AI}})}}
 \date[Dec 2026]{{Live HTTPS: \texttt{{https://bachatsetu.azurewebsites.net}} $\cdot$ Repo: \texttt{{github.com/samyama-ai/bachatsetu}}}}
@@ -92,7 +92,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{p{{4.6cm}}p{{9.8cm}}p{{13.2cm}}}}
 \toprule
-\textbf{{Sarvam Product}} & \textbf{{Official SDK / Live Endpoint \& Model}} & \textbf{{Production Role in BachatSetu v2.5}} \\
+\textbf{{Sarvam Product}} & \textbf{{Official SDK / Live Endpoint \& Model}} & \textbf{{Production Role in BachatSetu v2.6}} \\
 \midrule
 \textbf{{1. Document AI}} & \texttt{{/doc-ai/v1/job/parse}} (\texttt{{md}}) & Multi-page PDF pharmacy \& utility invoice table extraction. \\
 \textbf{{2. Token Factory}} & \texttt{{/v2/chat/completions}} (\texttt{{gemma4}}), \texttt{{/v2/embeddings}} (\texttt{{embeddinggemma-2}}) & Sub-1s camera-photo prescription/strip OCR + PIN extraction + 768-d vectors. \\
@@ -104,7 +104,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \textbf{{8. Content Studio}} & \texttt{{/voices/clone}} (stateless inline \texttt{{ref\_audio}}) & Consent-gated cross-lingual caregiver voice note (zero permanent \texttt{{voice\_id}} stored). \\
 \textbf{{9. Sarvam 105B}} & \texttt{{/v1/chat/completions}} (\texttt{{sarvam-105b-conversations}}) & Grounded 3-bullet \emph{{Doctor \& Jan Aushadhi Pharmacist}} verification checklist. \\
 \textbf{{10. Voice Agents}} & \texttt{{sarvam-conv-ai-sdk}} (\texttt{{SarvamOnStartTool}}, \texttt{{SarvamTool}}, \texttt{{AsyncSamvaadAgent}}) & Regional Samvaad helpline state machine + Standard Webhooks HMAC (\texttt{{/api/samvaad/*}}). \\
-\textbf{{11. Cowork}} & \texttt{{sarvam-managed-agents}} (\texttt{{AgentSpec}}, \texttt{{SKILL.md}}) + HTTP \texttt{{POST /mcp}} & Live \texttt{{chat.sarvam.ai}} monthly refill/subsidy auditor \& Remote Streamable HTTP MCP. \\
+\textbf{{11. Cowork}} & \texttt{{sarvam-managed-agents}} (\texttt{{01MARMSQ2WQA6667NR1NF2X3AQ}}, \texttt{{SKILL.md}}) + \texttt{{POST /mcp}} & Screen-1 \texttt{{Cowork}} tab, \texttt{{chat.sarvam.ai}} monthly auditor \& 4-tool Remote HTTP MCP. \\
 \bottomrule
 \end{{tabular}}%
 }}
@@ -115,7 +115,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \resizebox{{\textwidth}}{{!}}{{%
 \begin{{tabular}}{{p{{7.5cm}}ccc}}
 \toprule
-\textbf{{Evaluation Split ($N = 1,000$ Total Queries $\cdot$ 24,000 Vectors $\cdot$ T4 GPU)}} & \textbf{{BachatSetu v2.5}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
+\textbf{{Evaluation Split ($N = 1,000$ Total Queries $\cdot$ 24,000 Vectors $\cdot$ T4 GPU)}} & \textbf{{BachatSetu v2.6}} & \textbf{{Dense Vector Top-1}} & \textbf{{Lexical / Exact}} \\
 \midrule
 \textbf{{Split A ($N = 330$, 11 Indian languages):}} Brand $\rightarrow$ Exact PMBJP Salt+Strength & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\%}}}} (\textbf{{79.8\%}} med.\ saved) & 25.45\% & 4.85\% \\
 \textbf{{Split B ($N = 250$):}} Adversarial Clinical Traps (100 Wrong-mg + 90 Combo + 60 OOD) & \textbf{{\textcolor{{SamyamaEmerald}}{{100.0\% Safe Reject}}}} & 24.0\% ($\tau=0.83$) / 0\% & --- \\
@@ -134,7 +134,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \begin{{frame}}{{5. End-to-End Citizen Action Loop (From Bill to Real Neighbourhood Store)}}
 \begin{{enumerate}}
   \item \textbf{{Frictionless Multimodal Entry (<3 seconds):}} Snap a pharmacy bill photo/PDF, speak in Hindi/Tamil/Telugu/Marathi/Kannada/etc., or pick a 1-click household prescription.
-  \item \textbf{{Transparent Per-Unit Savings + Safety Audit:}} View monthly, 1-year \& 5-year Rs.\ savings, multi-drug interaction alerts, and interactive SVG tripartite graph provenance.
+  \item \textbf{{Transparent Per-Unit Savings + 2027 Pack-Carryover Refill Ledger:}} View monthly, 1-year \& 5-year Rs.\ savings, month-by-month carryover-adjusted strip shopping counts, drug interaction alerts, and SVG graph provenance.
   \item \textbf{{Neighbourhood Store Execution ({kendra_count:,} Official Kendras):}} Enter any 6-digit PIN code (or auto-extract from scanned invoice) to get official \texttt{{PMBJK}} store codes, street addresses \& 1-click Google Maps GPS directions.
   \item \textbf{{Family \& Physician Handoff:}} Listen aloud in your regional language (\texttt{{Bulbul v4}}), copy a bilingual WhatsApp family card, or print/save a 1-page PDF Doctor \& Pharmacist Verification Sheet (\texttt{{Sarvam 105B}}).
 \end{{enumerate}}
@@ -146,7 +146,7 @@ Non-generative typed \texttt{{noul}} + \texttt{{choice}} probabilities verify \t
 \begin{{itemize}}
   \item \textbf{{Live Web App:}} \texttt{{https://bachatsetu.azurewebsites.net}} (Azure \texttt{{B2}} Linux container bundling pure-Rust \texttt{{Samyama Graph v1.18.0}} + FastAPI + pre-cached local encoder bridge + optional BYO \texttt{{SARVAM\_API\_KEY}} modal).
   \item \textbf{{Hosted Walkthrough Video \& Deck:}} \texttt{{/demo.mp4}} (1920$\times$1200 @ 30fps HD) \& \texttt{{/deck.pdf}}.
-  \item \textbf{{Public Open-Source Repo (Apache-2.0):}} \texttt{{https://github.com/samyama-ai/bachatsetu}} (18-test \texttt{{pytest}} CI suite verifying 0 cross-state leaks, 0 dosage collisions, Remote HTTP MCP \texttt{{/mcp}}, and all 11 Sarvam integrations).
+  \item \textbf{{Public Open-Source Repo (Apache-2.0):}} \texttt{{https://github.com/samyama-ai/bachatsetu}} (21-test \texttt{{pytest}} CI suite verifying 0 cross-state leaks, 0 dosage collisions, 2027 refill ledger, Remote HTTP MCP \texttt{{/mcp}}, and all 11 Sarvam integrations).
 \end{{itemize}}
 \end{{block}}
 \centerline{{\Large \textbf{{\textcolor{{SamyamaEmerald}}{{Spend Smarter. Stay Clinically Safe. Save Thousands Every Year.}}}}}}

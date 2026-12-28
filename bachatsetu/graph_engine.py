@@ -1454,6 +1454,28 @@ class BachatSetuGraphEngine:
             d_res = self.sarvam.generate_doctor_checklist_105b("\n".join(facts), language_label=lang_lbl, api_key_override=api_key_override)
             doctor_checklist = d_res.get("note", "")
 
+        from bachatsetu.refill_ledger import build_2027_refill_ledger
+
+        totals_obj = {
+            "monthly_brand_inr": round(total_monthly_brand, 2),
+            "monthly_pmbjp_inr": round(total_monthly_pmbjp, 2),
+            "monthly_medicine_savings_inr": monthly_med_save,
+            "annual_medicine_savings_inr": annual_med_save,
+            "five_year_medicine_savings_inr": round(annual_med_save * 5.0, 2),
+            "annual_utility_subsidy_potential_inr": annual_utility_potential,
+            "combined_first_year_savings_inr": round(annual_med_save + annual_utility_potential, 2),
+            "verified_match_count": verified_count,
+            "safety_blocked_count": blocked_count,
+            "savings_pct": overall_pct,
+        }
+        refill_ledger_2027 = build_2027_refill_ledger(
+            line_items=line_results,
+            totals=totals_obj,
+            state=state,
+            pin_code=pin_code,
+            nearby_kendras=nearby_kendras,
+        )
+
         return {
             "ok": True,
             "abstained": False,
@@ -1471,19 +1493,9 @@ class BachatSetuGraphEngine:
             "interactions": interactions,
             "subsidies": subsidies,
             "nearby_kendras": nearby_kendras,
+            "refill_ledger_2027": refill_ledger_2027,
             "graph_topology": {"nodes": g_nodes, "edges": g_edges},
-            "totals": {
-                "monthly_brand_inr": round(total_monthly_brand, 2),
-                "monthly_pmbjp_inr": round(total_monthly_pmbjp, 2),
-                "monthly_medicine_savings_inr": monthly_med_save,
-                "annual_medicine_savings_inr": annual_med_save,
-                "five_year_medicine_savings_inr": round(annual_med_save * 5.0, 2),
-                "annual_utility_subsidy_potential_inr": annual_utility_potential,
-                "combined_first_year_savings_inr": round(annual_med_save + annual_utility_potential, 2),
-                "verified_match_count": verified_count,
-                "safety_blocked_count": blocked_count,
-                "savings_pct": overall_pct,
-            },
+            "totals": totals_obj,
             "wall_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 

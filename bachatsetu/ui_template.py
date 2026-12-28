@@ -15,7 +15,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.5 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.6 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
@@ -224,15 +224,18 @@ html, body { overflow-x: hidden; }
   box-shadow: var(--shadow);
 }
 .mode-tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: #F1F5F9; padding: 4px; border-radius: 12px;
   margin-bottom: 15px; gap: 4px;
 }
+@media (max-width: 460px) {
+  .mode-tabs { grid-template-columns: repeat(2, 1fr); }
+}
 .mode-tab {
   border: none; background: transparent;
-  padding: 9px 6px; border-radius: 9px;
-  font-size: 12.5px; font-weight: 700; color: #475569;
-  cursor: pointer; transition: all 0.15s;
+  padding: 8.5px 4px; border-radius: 9px;
+  font-size: 12px; font-weight: 700; color: #475569;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
 }
 .mode-tab.active {
   background: #FFFFFF; color: var(--brand);
@@ -553,9 +556,10 @@ input:focus, select:focus, textarea:focus {
     <!-- LEFT INPUT PANEL -->
     <aside class="panel">
       <div class="mode-tabs">
-        <button class="mode-tab active" id="tabBasket" onclick="switchMode('basket')">💊 Medicine Basket</button>
-        <button class="mode-tab" id="tabVoice" onclick="switchMode('voice')">🎙️ Voice &amp; Dictate</button>
-        <button class="mode-tab" id="tabScan" onclick="switchMode('scan')">📸 Snap Bill / PDF</button>
+        <button class="mode-tab active" id="tabBasket" onclick="switchMode('basket')">💊 Basket</button>
+        <button class="mode-tab" id="tabVoice" onclick="switchMode('voice')">🎙️ Voice</button>
+        <button class="mode-tab" id="tabScan" onclick="switchMode('scan')">📸 Bill / PDF</button>
+        <button class="mode-tab" id="tabCowork" onclick="switchMode('cowork')">🤖 Cowork</button>
       </div>
 
       <!-- MODE 1: BASKET -->
@@ -604,6 +608,30 @@ input:focus, select:focus, textarea:focus {
             PDFs run <b>Sarvam Document AI</b> (<a href="/sample_invoice.pdf" target="_blank" rel="noopener" style="color:var(--brand)">preview sample PDF ↗</a>); photos run <b>Token Factory Vision</b> (<code>gemma4</code>).
           </div>
           <canvas id="sampleBillCanvas" width="760" height="440" style="display:none;width:100%;border:1px solid #CBD5E1;border-radius:10px;margin-top:10px"></canvas>
+        </div>
+      </div>
+
+      <!-- MODE 4: SARVAM COWORK (DEPLOYED MANAGED AGENT + REMOTE HTTP MCP + WORKSPACE SKILL) -->
+      <div id="paneCowork" style="display:none">
+        <div style="background:linear-gradient(180deg,#F5F7FF 0%,#FFFFFF 100%);border:1.5px solid #C7D2FE;border-radius:14px;padding:13px 14px;margin-bottom:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+            <span class="badge-pill prism">Product #11 · Sarvam Cowork</span>
+            <span class="badge-pill ok">Deployed Live (v5)</span>
+          </div>
+          <div style="font-weight:800;font-size:13.5px;color:#1E1B4B;margin-bottom:4px">
+            Indus Cowork Managed Agent &amp; Remote HTTP MCP
+          </div>
+          <div style="font-size:11.8px;color:#475569;margin-bottom:9px;line-height:1.45">
+            Runs persistent agent <code>01MARMSQ2WQA6667NR1NF2X3AQ</code> on <code>chat.sarvam.ai</code> using Workspace Skill <code>cowork/SKILL.md</code> and live server-to-server Streamable HTTP MCP (<code>POST /mcp</code> · 4 tools).
+          </div>
+          <button class="btn-primary" id="coworkPaneRunBtn" style="margin-bottom:8px;background:linear-gradient(135deg,#3730A3 0%,#4F46E5 100%);box-shadow:0 6px 16px rgba(67,56,202,0.25)" onclick="runCoworkLiveAudit(true)">
+            🤖 Run Live Sarvam Cowork Monthly Audit →
+          </button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <button class="btn-secondary" style="font-size:11.5px;padding:7px 8px" onclick="copyMcpConnectorConfig()">📋 Copy Remote MCP JSON</button>
+            <button class="btn-secondary" style="font-size:11.5px;padding:7px 8px" onclick="openModal('agentsModal')">📞 Open Samvaad Helpline</button>
+          </div>
+          <div id="coworkPaneStatus" style="display:none;margin-top:9px;font-size:11.8px;color:#312E81;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:9px;padding:8px 10px"></div>
         </div>
       </div>
 
@@ -839,9 +867,11 @@ function saveUserKey(val) {
 }
 
 function switchMode(mode) {
-  ['basket', 'voice', 'scan'].forEach(m => {
-    document.getElementById('tab' + m[0].toUpperCase() + m.slice(1)).classList.toggle('active', m === mode);
-    document.getElementById('pane' + m[0].toUpperCase() + m.slice(1)).style.display = (m === mode) ? 'block' : 'none';
+  ['basket', 'voice', 'scan', 'cowork'].forEach(m => {
+    const tEl = document.getElementById('tab' + m[0].toUpperCase() + m.slice(1));
+    const pEl = document.getElementById('pane' + m[0].toUpperCase() + m.slice(1));
+    if (tEl) tEl.classList.toggle('active', m === mode);
+    if (pEl) pEl.style.display = (m === mode) ? 'block' : 'none';
   });
 }
 
@@ -903,6 +933,63 @@ async function runBasketAnalysis(includeDocNote = false) {
     btn.disabled = false;
     btn.textContent = origTxt;
   }
+}
+
+function renderRefillLedger2027(ledger) {
+  if (!ledger || !ledger.months || !ledger.months.length || !ledger.verified_medicine_count) return '';
+  const M = ledger.milestones || {};
+  const K = ledger.nearest_kendra;
+  const kBadge = K && K.code ? ` · Pickup at <code>${esc(K.code)}</code> (PIN ${esc(K.pin)})` : '';
+  const rowsHtml = ledger.months.slice(0, 6).map(m => {
+    const packsTxt = (m.pack_shopping_list || []).map(p =>
+      p.packs_to_buy > 0
+        ? `<b>#${esc(p.drug_code)}</b> ×${p.packs_to_buy} <span style="color:#64748B">(${esc(p.unit_size)}${p.carryover_units_after > 0 ? ', +' + p.carryover_units_after + ' carry' : ''})</span>`
+        : `<b>#${esc(p.drug_code)}</b> ×0 <span style="color:#059669">(covered by carryover)</span>`
+    ).join(' · ');
+    return `<tr>
+      <td style="font-weight:700;white-space:nowrap">${esc(m.label)}</td>
+      <td style="font-size:11.8px">${packsTxt}</td>
+      <td style="white-space:nowrap"><span style="text-decoration:line-through;color:#94A3B8;margin-right:4px">${fmtInr(m.brand_cash_outlay_inr)}</span><b style="color:#065F46">${fmtInr(m.pmbjp_cash_outlay_inr)}</b></td>
+      <td style="font-weight:800;color:var(--emerald);white-space:nowrap">${fmtInr(m.cumulative_medicine_saved_inr)}</td>
+    </tr>`;
+  }).join('');
+
+  return `<details class="graph-viz-card" open style="border-color:#A7F3D0;background:linear-gradient(180deg,#F0FDF4 0%,#FFFFFF 48%)">
+    <summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#065F46">
+      📅 2027 New Year Resolution Ledger — Carryover-Aware Monthly Kendra Pack Schedule${kBadge}
+    </summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;margin:10px 0">
+      <div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:10px;padding:8px 10px">
+        <div style="font-size:11px;color:#047857;font-weight:700">Q1 Saved (Mar '27)</div>
+        <div style="font-size:17px;font-weight:800;color:#064E3B">${fmtInr(M.q1_cumulative_saved_inr)}</div>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:10px;padding:8px 10px">
+        <div style="font-size:11px;color:#047857;font-weight:700">Mid-Year (Jun '27)</div>
+        <div style="font-size:17px;font-weight:800;color:#064E3B">${fmtInr(M.q2_cumulative_saved_inr)}</div>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:10px;padding:8px 10px">
+        <div style="font-size:11px;color:#047857;font-weight:700">Year-1 Pack-Exact</div>
+        <div style="font-size:17px;font-weight:800;color:#064E3B">${fmtInr(M.year1_pack_exact_saved_inr)}</div>
+      </div>
+      <div style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;padding:8px 10px">
+        <div style="font-size:11px;color:#047857;font-weight:700">5-Year Chronic Total</div>
+        <div style="font-size:17px;font-weight:800;color:#064E3B">${fmtInr(M.five_year_projected_saved_inr)}</div>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="eval-table" style="margin:4px 0 0;background:#FFFFFF">
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Exact PMBJP Strips to Buy (Carryover-Adjusted)</th>
+            <th>Cash Outlay</th>
+            <th>Cumulative Saved</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  </details>`;
 }
 
 function renderSubgraphSvg(topo) {
@@ -1164,6 +1251,7 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
   }
 
   html += renderSubgraphSvg(data.graph_topology);
+  html += renderRefillLedger2027(data.refill_ledger_2027);
 
   html += `<div class="section-heading">
     <span>💊 Per-Medicine Salt, Dosage &amp; Pack-Normalized Audit (${T.verified_match_count} verified · ${T.safety_blocked_count} safety-guarded)</span>
@@ -1578,13 +1666,21 @@ function copyMcpConnectorConfig() {
   navigator.clipboard.writeText(cfg).then(() => showToast('Copied Sarvam Cowork Remote HTTP MCP connector JSON!'));
 }
 
-async function runCoworkLiveAudit() {
+async function runCoworkLiveAudit(renderToMain = false) {
   const btn = document.getElementById('coworkRunBtn');
+  const paneBtn = document.getElementById('coworkPaneRunBtn');
+  const paneStatus = document.getElementById('coworkPaneStatus');
   const box = document.getElementById('coworkResultBox');
-  btn.disabled = true;
-  btn.textContent = '⏳ Running Cowork Agent on Sarvam Cloud…';
-  box.style.display = 'block';
-  box.textContent = 'Dispatching AgentSpec + @function_tool bindings + cowork/SKILL.md to Sarvam Cowork (chat.sarvam.ai)…';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Running Cowork Agent on Sarvam Cloud…'; }
+  if (paneBtn) { paneBtn.disabled = true; paneBtn.textContent = '⏳ Auditing via Sarvam Cowork + /mcp…'; }
+  if (paneStatus) {
+    paneStatus.style.display = 'block';
+    paneStatus.textContent = 'Connecting to deployed Indus Cowork Agent 01MARMSQ2WQA6667NR1NF2X3AQ (chat.sarvam.ai → POST /mcp)…';
+  }
+  if (box) {
+    box.style.display = 'block';
+    box.textContent = 'Invoking deployed Cowork Agent 01MARMSQ2WQA6667NR1NF2X3AQ + cowork/SKILL.md + Remote HTTP /mcp…';
+  }
   try {
     const payload = {
       items: BASKET,
@@ -1597,15 +1693,35 @@ async function runCoworkLiveAudit() {
     const r = await fetch('/api/cowork/audit', {method: 'POST', headers: apiHeaders(true), body: JSON.stringify(payload)});
     const d = await r.json();
     const toolsStr = (d.tool_invocations || []).map(t => t.tool).join(' → ');
-    box.innerHTML = `<div style="font-size:11.5px;font-weight:700;color:#4338CA;margin-bottom:6px">` +
-      `✓ Mode: ${esc(d.mode)} · Tools invoked: ${esc(toolsStr || 'none')} · ${d.wall_ms || 0} ms` +
-      (d.cowork_skill_id ? ` · Skill ID: <code>${esc(d.cowork_skill_id)}</code>` : '') +
-      `</div><div>${esc(d.audit_markdown || JSON.stringify(d, null, 2))}</div>`;
+    const metaLine = `✓ Mode: ${esc(d.mode)} · Agent: <code>${esc(d.agent_id || '01MARMSQ2WQA6667NR1NF2X3AQ')}</code> · Tools: ${esc(toolsStr || 'mcp')} · ${d.wall_ms || 0} ms`;
+    if (box) {
+      box.innerHTML = `<div style="font-size:11.5px;font-weight:700;color:#4338CA;margin-bottom:6px">${metaLine}</div>` +
+        `<div>${esc(d.audit_markdown || JSON.stringify(d, null, 2))}</div>`;
+    }
+    if (paneStatus) {
+      paneStatus.innerHTML = `${metaLine}`;
+    }
+    if (renderToMain && LAST_ANALYSIS) {
+      const coworkBanner = `<div class="panel" style="margin-bottom:15px;background:linear-gradient(180deg,#F5F7FF 0%,#FFFFFF 100%);border:1.5px solid #A5B4FC">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div style="font-size:12px;font-weight:800;color:#3730A3;text-transform:uppercase">
+            🤖 Live Sarvam Cowork Managed Agent Audit (<code>${esc(d.agent_id || '01MARMSQ2WQA6667NR1NF2X3AQ')}</code> · Remote HTTP <code>/mcp</code>)
+          </div>
+          <span class="badge-pill prism">${esc(d.mode)} · ${d.wall_ms || 0} ms</span>
+        </div>
+        <div style="font-size:11.8px;color:#4338CA;font-weight:700;margin-bottom:8px">
+          MCP &amp; Skill Tool Chain: <code>${esc(toolsStr || 'verify_medicine_basket → find_jan_aushadhi_kendras → match_household_subsidies')}</code>
+        </div>
+        <div style="font-size:12.8px;color:#0F172A;white-space:pre-wrap;background:#FFFFFF;border:1px solid #E0E7FF;border-radius:10px;padding:11px 13px;max-height:300px;overflow-y:auto">${esc(d.audit_markdown || '')}</div>
+      </div>`;
+      renderAnalysisResults(LAST_ANALYSIS, coworkBanner);
+    }
   } catch (err) {
-    box.textContent = 'Cowork audit error: ' + err.message;
+    if (box) box.textContent = 'Cowork audit error: ' + err.message;
+    if (paneStatus) paneStatus.textContent = 'Cowork audit error: ' + err.message;
   } finally {
-    btn.disabled = false;
-    btn.textContent = '▶ Run Live Cowork Agent Audit';
+    if (btn) { btn.disabled = false; btn.textContent = '▶ Run Live Cowork Agent Audit'; }
+    if (paneBtn) { paneBtn.disabled = false; paneBtn.textContent = '🤖 Run Live Sarvam Cowork Monthly Audit →'; }
   }
 }
 

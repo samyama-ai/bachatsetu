@@ -34,12 +34,17 @@ from pydantic import BaseModel, Field
 
 from bachatsetu.cowork_agent import (
     COWORK_SKILL_NAME,
+    DEPLOYED_COWORK_AGENT_ID,
+    DEPLOYED_COWORK_MCP_ID,
+    DEPLOYED_COWORK_SKILL_ID,
     MCP_TOOLS_SCHEMA,
     PUBLIC_MCP_URL,
+    get_cowork_live_settings,
     handle_mcp_jsonrpc,
     load_cowork_skill_markdown,
     run_cowork_household_audit,
 )
+from bachatsetu.refill_ledger import build_2027_refill_ledger
 from bachatsetu.graph_engine import (
     INDIAN_STATES_AND_UTS,
     BachatSetuGraphEngine,
@@ -91,8 +96,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.5.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
-    version="2.5.0",
+    title="BachatSetu (बचत-सेतु) v2.6.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
+    version="2.6.0",
     lifespan=_lifespan,
 )
 
@@ -232,13 +237,23 @@ def healthz() -> dict[str, Any]:
         "sarvam_telemetry": engine.sarvam.get_telemetry(),
         "mcp_connector": {
             "url": PUBLIC_MCP_URL,
-            "cowork_mcp_app_id": "01MATSA0E74357CPV6TC5N4DMS",
-            "cowork_agent_id": "01MARMSQ2WQA6667NR1NF2X3AQ",
-            "cowork_skill_id": "01MARMSPJEPC7P598JYDPWYXNG",
+            "cowork_mcp_app_id": DEPLOYED_COWORK_MCP_ID,
+            "cowork_agent_id": DEPLOYED_COWORK_AGENT_ID,
+            "cowork_skill_id": DEPLOYED_COWORK_SKILL_ID,
             "tools": [t["name"] for t in MCP_TOOLS_SCHEMA],
             "cowork_skill": COWORK_SKILL_NAME,
         },
+        "cowork_managed_agent": get_cowork_live_settings(),
         "samvaad_voice_agent": get_samvaad_live_settings(),
+        "resilience": {
+            "sqlite_content_addressed_cache": True,
+            "byo_sarvam_api_key_header": "X-Sarvam-Api-Key",
+            "prism_fail_closed_zero_rupee_safety_guard": True,
+            "stateless_voice_clone_consent_gate_zero_retention": True,
+            "standard_webhooks_hmac_sha256": True,
+            "cowork_server_side_remote_mcp_plus_deterministic_fallback": True,
+            "kendra_directory_pii_scrubbed": True,
+        },
         "assets": {
             "demo_mp4": DEMO_VIDEO_PATH.exists(),
             "deck_pdf": DECK_PDF_PATH.exists(),
@@ -418,6 +433,39 @@ def api_cowork_household_audit(req: CoworkHouseholdAuditRequest, request: Reques
         target_language=req.target_language if req.target_language in SUPPORTED_LANGUAGES else "en-IN",
         api_key_override=user_key,
     )
+
+
+@app.get("/api/cowork/settings")
+def api_cowork_settings() -> dict[str, Any]:
+    """Return deployed Indus Cowork Managed Agent (`01MARMSQ2WQA6667NR1NF2X3AQ`), Custom MCP & Skill settings."""
+    return get_cowork_live_settings()
+
+
+@app.post("/api/refill-ledger")
+def api_refill_ledger(req: AnalyzeBasketRequest, request: Request) -> dict[str, Any]:
+    """Compute carryover-aware 12-month (Jan–Dec 2027) integer pharmacy pack shopping schedule & savings milestones."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    res = engine.analyze_basket(
+        items=[it.model_dump() for it in req.items] if req.items else None,
+        freeform_query=req.freeform_query,
+        state=req.state,
+        pin_code=req.pin_code,
+        age=req.age,
+        gender=req.gender,
+        electricity_monthly_inr=req.electricity_monthly_inr,
+        target_language=req.target_language,
+        use_prism=req.use_prism,
+        api_key_override=user_key,
+    )
+    ledger = res.get("refill_ledger_2027") or build_2027_refill_ledger(
+        line_items=res.get("line_items") or [],
+        totals=res.get("totals"),
+        state=res.get("state", "All India"),
+        pin_code=res.get("pin_code", ""),
+        nearby_kendras=res.get("nearby_kendras"),
+    )
+    return {"ok": True, "abstained": res.get("abstained", False), "totals": res.get("totals"), "refill_ledger_2027": ledger}
 
 
 @app.get("/api/cowork/skill")

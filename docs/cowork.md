@@ -1,17 +1,20 @@
-# BachatSetu (`बचत-सेतु`) in Sarvam Cowork (`Managed Agents` & Remote HTTP MCP)
+# BachatSetu (`बचत-सेतु`) in Sarvam Cowork (`Managed Agents` & Remote Streamable HTTP MCP)
 
-BachatSetu integrates **Sarvam Cowork** (`https://indus.sarvam.ai/indus` & `https://chat.sarvam.ai`) in three ways ([`bachatsetu/cowork_agent.py`](../bachatsetu/cowork_agent.py)):
+BachatSetu integrates **Sarvam Cowork** (`https://indus.sarvam.ai/indus` & `https://chat.sarvam.ai`) across four production surfaces ([`bachatsetu/cowork_agent.py`](../bachatsetu/cowork_agent.py)):
 
-1. **Live Deployed Cowork Managed Agent (`bachatsetu-cowork-household-auditor`):**
-   - **Deployed Agent ID:** `01MARMSQ2WQA6667NR1NF2X3AQ` (`version=3`, deployed via `sma.agents.apply(spec, publish_bindings=True)` in official `sarvam-managed-agents==0.2.0`).
-   - Invocable directly from the BachatSetu web UI (**`🤖 Cowork & Voice Agents` → `▶ Run Live Cowork Agent Audit`**, calling `POST /api/cowork/audit` → `sma.agents.run(...)` on `https://chat.sarvam.ai`) or inside the **Indus Cowork** workspace under **Agents**.
-2. **Registered Custom Remote Streamable HTTP MCP Connector (`https://bachatsetu.azurewebsites.net/mcp`):**
+1. **Live Deployed Persistent Cowork Managed Agent (`bachatsetu-cowork-household-auditor`):**
+   - **Deployed Agent ID:** `01MARMSQ2WQA6667NR1NF2X3AQ` (`version=5`, deployed via `sma.agents.apply(spec, publish_bindings=True)` in official `sarvam-managed-agents==0.2.0` with server-side `mcp_servers=[mcp_server(url="https://bachatsetu.azurewebsites.net/mcp", name="bachatsetu")]` and zero client-only function callbacks).
+   - Invocable directly from the **Screen-1 `🤖 Cowork` primary tab** (`🤖 Run Live Sarvam Cowork Monthly Audit →`, calling `POST /api/cowork/audit`) or inside **Indus Cowork → Agents**.
+2. **Dual SDK + Direct REST Session Streaming (`https://chat.sarvam.ai`):**
+   - Executes turns via `sma.agents.sessions.create` + `sma.agents.sessions.turns.stream` (`x-panja-origin: managed_agents`), backed by direct `POST /v1/conversations` + `POST /v1/responses` SSE streaming (`run_cowork_direct_rest_turn`) and a deterministic `cowork/SKILL.md` offline fallback (`GET /api/cowork/settings`).
+3. **Registered Custom Remote Streamable HTTP MCP Connector (`https://bachatsetu.azurewebsites.net/mcp`):**
    - **Registered Cowork MCP App ID:** `01MATSA0E74357CPV6TC5N4DMS` (`auth_type: none`, Streamable HTTP JSON-RPC `2.0`).
-   - Exposes three read-only clinical & civic tools (`annotations: {readOnlyHint: true, openWorldHint: false}`) to any Cowork chat, scheduled workflow, or Managed Agent:
+   - Exposes **4 read-only clinical & civic tools** (`annotations: {readOnlyHint: true, openWorldHint: false}`):
      - `verify_medicine_basket`: Salt-exact PMBJP Jan Aushadhi generic verification (`Samyama Graph` + `Sarvam Prism` System-1 safety gate) with `₹0` counted on `SAFETY_BLOCKED` items.
      - `find_jan_aushadhi_kendras`: Official `22,306`-store PMBJP Kendra lookup by 6-digit Indian PIN code with Google Maps GPS links.
      - `match_household_subsidies`: Hard jurisdiction-locked Central + State `myScheme` (`4,693` schemes, `0` cross-state leaks) & `PM Surya Ghar` rooftop-solar benefits.
-3. **Published Cowork Workspace Skill ([`cowork/SKILL.md`](../cowork/SKILL.md)):**
+     - `plan_annual_refill_ledger`: Carryover-aware 12-month (`Jan–Dec 2027`) integer strip shopping schedule & quarterly Rupee savings milestones.
+4. **Published Cowork Workspace Skill ([`cowork/SKILL.md`](../cowork/SKILL.md)):**
    - **Published Skill ID:** `01MARMSPJEPC7P598JYDPWYXNG` (`bachatsetu-household-savings-auditor`), registered programmatically via `create_skill` + `publish_skill(..., scope="workspace")`.
 
 ## Adding BachatSetu to Your Own Sarvam Cowork Workspace

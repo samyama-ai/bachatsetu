@@ -489,6 +489,114 @@ def test_deployed_samvaad_settings_docs_and_gpu_eval_artifact() -> None:
     assert any(g in ev.get("gpu_device", "") for g in ("T4", "A100", "L4", "G4"))
 
 
+def test_2027_carryover_aware_refill_ledger_invariants() -> None:
+    """Verify 12-month carryover-aware integer strip simulation & zero savings on SAFETY_BLOCKED items."""
+    r = client.post(
+        "/api/refill-ledger",
+        json={
+            "items": [
+                {"name": "Ecosprin 75 Tablet", "monthly_units": 30},
+                {"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30},
+                {"name": "Augmentin DDS Suspension", "monthly_units": 1},
+            ],
+            "state": "Delhi",
+            "pin_code": "110001",
+            "electricity_monthly_inr": 2400,
+            "use_prism": False,
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["ok"] is True
+    ledger = d["refill_ledger_2027"]
+    assert ledger["year"] == 2027
+    assert ledger["verified_medicine_count"] == 2
+    assert len(ledger["safety_guarded_items"]) == 1
+    assert "Augmentin" in ledger["safety_guarded_items"][0]["name"]
+    assert len(ledger["months"]) == 12
+
+    # Ecosprin 75 comes in 14-tablet packs: Month 1 needs 30 tabs -> buys 3 packs (42 tabs, 12 carry);
+    # Month 2 needs 30 - 12 = 18 tabs -> buys 2 packs (28 tabs, 10 carry).
+    m1_eco = next(p for p in ledger["months"][0]["pack_shopping_list"] if "Ecosprin" in p["brand_replaced"])
+    m2_eco = next(p for p in ledger["months"][1]["pack_shopping_list"] if "Ecosprin" in p["brand_replaced"])
+    assert m1_eco["packs_to_buy"] == 3
+    assert m1_eco["carryover_units_after"] == 12.0
+    assert m2_eco["packs_to_buy"] == 2
+    assert m2_eco["carryover_units_after"] == 10.0
+
+    ms = ledger["milestones"]
+    assert 0 < ms["q1_cumulative_saved_inr"] < ms["q2_cumulative_saved_inr"] < ms["year1_pack_exact_saved_inr"]
+    assert ms["year1_total_household_saved_inr"] > ms["year1_pack_exact_saved_inr"]
+
+
+def test_cowork_settings_screen1_tab_and_mcp_refill_ledger_tool() -> None:
+    """Verify Screen-1 `tabCowork`/`paneCowork`, `/api/cowork/settings`, and 4th MCP tool `plan_annual_refill_ledger`."""
+    r_ui = client.get("/")
+    assert r_ui.status_code == 200
+    assert 'id="tabCowork"' in r_ui.text
+    assert 'id="paneCowork"' in r_ui.text
+    assert "renderRefillLedger2027" in r_ui.text
+
+    r_cs = client.get("/api/cowork/settings")
+    assert r_cs.status_code == 200
+    cs = r_cs.json()
+    assert cs["ready"] is True
+    assert cs["agent_id"] == "01MARMSQ2WQA6667NR1NF2X3AQ"
+    assert cs["mcp_app_id"] == "01MATSA0E74357CPV6TC5N4DMS"
+    assert cs["skill_id"] == "01MARMSPJEPC7P598JYDPWYXNG"
+    assert "plan_annual_refill_ledger" in cs["mcp_tools"]
+
+    r_mcp = client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 44,
+            "method": "tools/call",
+            "params": {
+                "name": "plan_annual_refill_ledger",
+                "arguments": {
+                    "medicine_query": "Telma 40 30 tablets and Glycomet-GP 2 30 tablets",
+                    "state": "Delhi",
+                    "pin_code": "110001",
+                    "electricity_monthly_inr": 2000,
+                },
+            },
+        },
+    )
+    assert r_mcp.status_code == 200
+    sc = r_mcp.json()["result"]["structuredContent"]
+    assert sc["year"] == 2027
+    assert len(sc["months"]) == 12
+    assert sc["milestones"]["year1_pack_exact_saved_inr"] > 4500
+
+
+def test_healthz_resilience_and_readme_five_dimension_judge_map() -> None:
+    """Verify `/healthz` resilience telemetry and canonical 11 Sarvam product names + 5 rubric dimensions in README."""
+    hz = client.get("/healthz").json()
+    assert hz["version"] == "2.6.0"
+    res = hz["resilience"]
+    assert res["prism_fail_closed_zero_rupee_safety_guard"] is True
+    assert res["cowork_server_side_remote_mcp_plus_deterministic_fallback"] is True
+
+    readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
+    for canonical_product in [
+        "Document AI",
+        "Saaras",
+        "Dictate",
+        "Sarvam Prism",
+        "Bulbul",
+        "Content Studio",
+        "Mayura / Sarvam Translate",
+        "Token Factory",
+        "Sarvam 105B",
+        "Voice Agents",
+        "Cowork",
+    ]:
+        assert f"**{canonical_product}**" in readme_txt, f"Missing canonical bold name in README: {canonical_product}"
+    for rubric_dim in ["Does it work?", "Sarvam depth", "Usefulness", "Originality", "Polish"]:
+        assert rubric_dim in readme_txt, f"Missing rubric dimension in README: {rubric_dim}"
+
+
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:
     source_files = [
         p for p in ROOT.rglob("*")
