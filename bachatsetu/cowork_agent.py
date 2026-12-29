@@ -512,6 +512,39 @@ MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
         },
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     },
+    {
+        "name": "compare_family_member_prescriptions",
+        "title": "Multi-Member Indian Household Prescription & Subsidy Breakdown",
+        "description": (
+            "Audit prescriptions across multiple family members (e.g., Father, Mother, Grandparent, Child) under one "
+            "household budget, returning per-member verified Jan Aushadhi Rupee savings and clinical safety blocks."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "description": "List of family members and their monthly prescription items.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "member": {"type": "string", "description": "Family member label (e.g., 'Father (72)', 'Mother (68)', 'Child (6)')."},
+                            "medicine_name": {"type": "string", "description": "Prescribed Indian brand or generic salt name."},
+                            "monthly_units": {"type": "number", "description": "Units consumed per month.", "default": 30},
+                        },
+                        "required": ["member", "medicine_name"],
+                        "additionalProperties": False,
+                    },
+                },
+                "state": {"type": "string", "description": "Indian State or UT.", "default": "Delhi"},
+                "pin_code": {"type": "string", "description": "6-digit Indian PIN code.", "default": "110001"},
+                "electricity_monthly_inr": {"type": "number", "description": "Optional monthly household electricity bill in INR.", "default": 0},
+            },
+            "required": ["members"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
 ]
 
 
@@ -536,7 +569,7 @@ def handle_mcp_jsonrpc(engine: Any, payload: dict[str, Any]) -> dict[str, Any] |
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {
                     "name": "bachatsetu-samyama-mcp",
-                    "version": "2.6.0",
+                    "version": "2.7.0",
                 },
                 "instructions": (
                     "BachatSetu Remote HTTP MCP Connector backed by pure-Rust Samyama Graph + Sarvam Prism. "
@@ -649,6 +682,40 @@ def handle_mcp_jsonrpc(engine: Any, payload: dict[str, Any]) -> dict[str, Any] |
                 "result": {
                     "content": [{"type": "text", "text": json.dumps(ledger, ensure_ascii=False)}],
                     "structuredContent": ledger,
+                    "isError": False,
+                },
+            }
+        if tname == "compare_family_member_prescriptions":
+            raw_members = args.get("members") or []
+            items_in = [
+                {
+                    "name": str(m.get("medicine_name") or ""),
+                    "monthly_units": float(m.get("monthly_units") or 30.0),
+                    "member": str(m.get("member") or "Family"),
+                }
+                for m in raw_members
+                if m.get("medicine_name")
+            ]
+            res = engine.analyze_basket(
+                items=items_in,
+                state=str(args.get("state") or "Delhi"),
+                pin_code=str(args.get("pin_code") or "110001"),
+                electricity_monthly_inr=float(args.get("electricity_monthly_inr") or 0.0),
+                use_prism=True,
+            )
+            payload_out = {
+                "state": res.get("state"),
+                "pin_code": res.get("pin_code"),
+                "totals": res.get("totals"),
+                "family_members_breakdown": res.get("family_members_breakdown") or [],
+                "nearest_kendras": ((res.get("nearby_kendras") or {}).get("results") or [])[:2],
+            }
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(payload_out, ensure_ascii=False)}],
+                    "structuredContent": payload_out,
                     "isError": False,
                 },
             }

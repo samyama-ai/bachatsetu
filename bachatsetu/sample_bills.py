@@ -22,10 +22,10 @@ SAMPLE_BILLS: list[dict[str, Any]] = [
         "electricity_monthly_inr": 0,
         "language_code": "hi-IN",
         "items": [
-            {"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30},
-            {"name": "Telma 40 Tablet", "monthly_units": 30},
-            {"name": "Atorva 20 Tablet", "monthly_units": 30},
-            {"name": "Pan-D Capsule PR", "monthly_units": 30},
+            {"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30, "member": "Father (72)"},
+            {"name": "Telma 40 Tablet", "monthly_units": 30, "member": "Father (72)"},
+            {"name": "Atorva 20 Tablet", "monthly_units": 30, "member": "Mother (68)"},
+            {"name": "Pan-D Capsule PR", "monthly_units": 30, "member": "Mother (68)"},
         ],
     },
     {
@@ -40,10 +40,10 @@ SAMPLE_BILLS: list[dict[str, Any]] = [
         "electricity_monthly_inr": 0,
         "language_code": "ta-IN",
         "items": [
-            {"name": "Augmentin 625 Duo Tablet", "monthly_units": 10},
-            {"name": "Azithral 500 Tablet", "monthly_units": 5},
-            {"name": "Dolo 650 Tablet", "monthly_units": 15},
-            {"name": "Thyronorm 50mcg Tablet", "monthly_units": 30},
+            {"name": "Augmentin 625 Duo Tablet", "monthly_units": 10, "member": "Mother (48)"},
+            {"name": "Azithral 500 Tablet", "monthly_units": 5, "member": "Father (52)"},
+            {"name": "Dolo 650 Tablet", "monthly_units": 15, "member": "Family"},
+            {"name": "Thyronorm 50mcg Tablet", "monthly_units": 30, "member": "Mother (48)"},
         ],
     },
     {
@@ -58,9 +58,9 @@ SAMPLE_BILLS: list[dict[str, Any]] = [
         "electricity_monthly_inr": 3200,
         "language_code": "mr-IN",
         "items": [
-            {"name": "Telma-AM Tablet", "monthly_units": 30},
-            {"name": "Ecosprin 75 Tablet", "monthly_units": 30},
-            {"name": "Montair LC Tablet", "monthly_units": 30},
+            {"name": "Telma-AM Tablet", "monthly_units": 30, "member": "Father (55)"},
+            {"name": "Ecosprin 75 Tablet", "monthly_units": 30, "member": "Father (55)"},
+            {"name": "Montair LC Tablet", "monthly_units": 30, "member": "Daughter (22)"},
         ],
     },
     {
@@ -75,10 +75,10 @@ SAMPLE_BILLS: list[dict[str, Any]] = [
         "electricity_monthly_inr": 2400,
         "language_code": "kn-IN",
         "items": [
-            {"name": "Ecosprin 75 Tablet", "monthly_units": 30},
-            {"name": "Clopilet 75 Tablet", "monthly_units": 30},
-            {"name": "Telma 40 Tablet", "monthly_units": 30},
-            {"name": "Augmentin DDS Suspension", "monthly_units": 1},
+            {"name": "Ecosprin 75 Tablet", "monthly_units": 30, "member": "Grandfather (61)"},
+            {"name": "Clopilet 75 Tablet", "monthly_units": 30, "member": "Grandfather (61)"},
+            {"name": "Telma 40 Tablet", "monthly_units": 30, "member": "Grandfather (61)"},
+            {"name": "Augmentin DDS Suspension", "monthly_units": 1, "member": "Child (6)"},
         ],
     },
 ]

@@ -1,4 +1,4 @@
-# BachatSetu (`बचत-सेतु`) v2.6 — Multilingual Indian Medicine Bill, 22,306-Kendra Store Locator, Cowork & Voice Agent Savings Engine
+# BachatSetu (`बचत-सेतु`) v2.7 — Multilingual Multi-Member Family Medicine Bill, 22,306-Kendra Store Locator, Cowork & Voice Agent Savings Engine
 
 > **Sarvam Year-End Hackathon (`Dec 25 – 30, 2026`) · Track 03: `Save More Money` (2027 New Year Resolution)**  
 > *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,052` priced official codes vs. `253,973` Indian brands), a carryover-aware **2027 Monthly Refill Pack Ledger**, nearest official **Jan Aushadhi Kendra** stores by 6-digit PIN (`22,306` stores across `9,016` PIN codes), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
@@ -21,7 +21,7 @@
 
 Open **[`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites.net)** — a live server-side `SARVAM_API_KEY` and `SARVAM_AGENT_KEY` are pre-configured so every feature works immediately in your browser:
 
-1. **Instant Family Prescription + 2027 Refill Ledger (`15s`):** The page loads a real Delhi chronic diabetes & hypertension family bill (`PIN 110001`). Inspect the verified monthly drop (`₹1,015 → ₹184`, **81.8% off**), the **Carryover-Aware 2027 Monthly Kendra Pack Schedule** (exact integer `PMBJP #Code × Packs` to buy each month accounting for strip carryover), nearby `PMBJK` stores with Google Maps GPS links, and `1-click .ics / CSV / WhatsApp / Doctor PDF` exports.
+1. **Instant Family Prescription + Multi-Member Breakdown + 2027 Refill Ledger (`15s`):** The page loads a real Delhi chronic diabetes & hypertension family bill (`PIN 110001`, split across `Father (72)` and `Mother (68)`). Inspect the verified monthly drop (`₹1,481 → ₹197`, **86.7% off**), the **👨‍👩‍👧‍👦 Multi-Member Household Prescription Breakdown**, the **Carryover-Aware 2027 Monthly Kendra Pack Schedule**, nearby `PMBJK` stores with Google Maps GPS links, and `1-click Offline HTML Dossier / .ics / CSV / WhatsApp / Doctor PDF` exports.
 2. **Clinical Safety Guardrail & Multi-Drug Interaction Check (`20s`):** Click preset **`🛡️ Clinical Safety Guardrail + Interaction Check (Chennai · PIN 600004)`**. Notice `Ecosprin 75 + Clopilet 75` triggers an active-salt bleeding-monitor advisory while `Augmentin DDS Pediatric Suspension` is **blocked (`₹0` savings counted)** rather than unsafely matched to an adult tablet.
 3. **Regional Voice Round-Trip & `Dictate` Self-Correction (`25s`):** Click the **`🎙️ Voice`** tab on Screen 1 → click **`🩺 Sarvam Dictate Self-Correction Demo`** (*"Write Telma 20, no sorry, Telma 40 thirty tablets..."* — watch retracted `20mg` get safely dropped!), or tap any Tamil/Hindi/Telugu/Marathi **`Bulbul → Saaras`** voice chip and click **`🔊 Speak in Selected Language (Bulbul)`** or **`👨‍👩‍👧 Caregiver Voice (Clone)`**.
 4. **Photo & Multi-Page PDF Pharmacy Invoice Scan (`25s`):** Click the **`📸 Bill / PDF`** tab → click **`📑 1-Click PDF Invoice Demo (Sarvam Document AI)`** (`/doc-ai/v1/job/parse` on [`/sample_invoice.pdf`](https://bachatsetu.azurewebsites.net/sample_invoice.pdf)) or **`✨ 1-Click Photo Scan Demo (Token Factory Gemma 4 Vision)`**.
@@ -31,11 +31,11 @@ Open **[`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites
 
 ## Judge & Reviewer Verification Map (5 Rubric Dimensions)
 
-| Rubric Dimension | How `BachatSetu` v2.6 Delivers & Where to Verify | Key Files & Live Endpoints |
+| Rubric Dimension | How `BachatSetu` v2.7 Delivers & Where to Verify | Key Files & Live Endpoints |
 |---|---|---|
-| **1. Does it work?** *(End-to-end usable from start to finish)* | 24/7 Azure Linux container bundling pure-Rust **`Samyama Graph v1.18.0`**, pre-warmed local encoder, live server-side Sarvam keys + optional BYO `X-Sarvam-Api-Key` modal, and **21/21 passing E2E `pytest` invariants** (`0` broken routes). | Live: [`/healthz`](https://bachatsetu.azurewebsites.net/healthz), [`/mcp`](https://bachatsetu.azurewebsites.net/mcp) · Tests: [`tests/test_bachatsetu_e2e.py`](tests/test_bachatsetu_e2e.py) |
+| **1. Does it work?** *(End-to-end usable from start to finish)* | 24/7 Azure Linux container bundling pure-Rust **`Samyama Graph v1.18.0`**, pre-warmed local encoder, live server-side Sarvam keys + optional BYO `X-Sarvam-Api-Key` modal, and **24/24 passing E2E `pytest` invariants** (`0` broken routes). | Live: [`/healthz`](https://bachatsetu.azurewebsites.net/healthz), [`/mcp`](https://bachatsetu.azurewebsites.net/mcp) · Tests: [`tests/test_bachatsetu_e2e.py`](tests/test_bachatsetu_e2e.py) |
 | **2. Sarvam depth** *(Sarvam at the heart of the architecture)* | **All 11 official Sarvam AI products** do essential, non-cosmetic clinical & multimodal work across input (`Document AI`, `Token Factory`, `Saaras`, `Dictate`, `Mayura / Sarvam Translate`), verification (`Sarvam Prism`), agentic execution (`Cowork`, `Voice Agents`), and output (`Bulbul`, `Content Studio`, `Sarvam 105B`). | [`bachatsetu/sarvam_client.py`](bachatsetu/sarvam_client.py), [`bachatsetu/cowork_agent.py`](bachatsetu/cowork_agent.py), [`bachatsetu/samvaad_voice_agent.py`](bachatsetu/samvaad_voice_agent.py) |
-| **3. Usefulness** *(Track 03: Save More Money / 2027 Resolution)* | Tackles India's #1 household out-of-pocket burden (branded chronic medicines + missed state/solar subsidies) using **`253,973` real Indian brands**, **`2,052` priced PMBJP generics**, **`22,306` PIN-indexed government Kendras**, **`4,693` state-locked `myScheme` subsidies**, a **2027 Carryover-Aware Pack Refill Ledger**, and `.ics` monthly refill reminders. | [`bachatsetu/graph_engine.py`](bachatsetu/graph_engine.py), [`bachatsetu/refill_ledger.py`](bachatsetu/refill_ledger.py), [`POST /api/refill-ledger`](app.py) |
+| **3. Usefulness** *(Track 03: Save More Money / 2027 Resolution)* | Tackles India's #1 household out-of-pocket burden (multi-generational chronic medicines + missed state/solar subsidies) using **`253,973` real Indian brands**, **`2,052` priced PMBJP generics**, **`22,306` PIN-indexed government Kendras**, **`4,693` state-locked `myScheme` subsidies**, **Multi-Member Household Rx Attribution**, a **2027 Carryover-Aware Pack Refill Ledger**, offline smartphone HTML dossiers, and `.ics` refill reminders. | [`bachatsetu/graph_engine.py`](bachatsetu/graph_engine.py), [`bachatsetu/family_dossier.py`](bachatsetu/family_dossier.py), [`bachatsetu/refill_ledger.py`](bachatsetu/refill_ledger.py) |
 | **4. Originality** *(Fresh technical & product Synthesis)* | First **Dual-Layer Deterministic Property-Graph + System-1 Calibrated Probability (`Sarvam Prism`)** clinical price-transparency engine with **phonetic consonant-skeleton Indic STT recovery**, **carryover-aware integer strip simulation**, and **zero-retention consent-gated caregiver voice notes** for elderly parents. | [`bachatsetu/pharma_canonical.py`](bachatsetu/pharma_canonical.py), [`evaluation/EVALUATION.md`](evaluation/EVALUATION.md), [`scripts/colab_gpu_v3_full_benchmark.py`](scripts/colab_gpu_v3_full_benchmark.py) |
 | **5. Polish** *(Clear UX, mobile-ready, README, video & deck)* | Responsive 4-tab Screen-1 consumer UI (`390px` mobile to `1440px` desktop), interactive SVG tripartite graph topology, 1-page print-CSS Doctor & Pharmacist PDF sheet, `1920×1200 @ 30fps` HD video, 7-slide Beamer deck, and dedicated [`docs/cowork.md`](docs/cowork.md) & [`docs/voice-agent.md`](docs/voice-agent.md) guides. | [`bachatsetu/ui_template.py`](bachatsetu/ui_template.py), [`/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4), [`/deck.pdf`](https://bachatsetu.azurewebsites.net/deck.pdf) |
 
@@ -101,7 +101,7 @@ flowchart LR
 | **8** | **Token Factory** | `POST /v2/chat/completions` (`model="gemma4"`) & `POST /v2/embeddings` (`model="embeddinggemma-2"`) | Sub-1.5s camera-photo medicine-strip & bill line-item + PIN OCR + `768-d` cross-lingual embeddings ([`sarvam_client.py`](bachatsetu/sarvam_client.py)). |
 | **9** | **Sarvam 105B** | `POST /v1/chat/completions` (`model="sarvam-105b-conversations"`) | Generates a grounded 3-bullet *"Questions for Your Doctor & Jan Aushadhi Pharmacist"* checklist strictly constrained by verified graph facts ([`sarvam_client.py`](bachatsetu/sarvam_client.py)). |
 | **10** | **Voice Agents** | Deployed Samvaad App `BachatSetu--27d62cec-b603` (`POST /api/samvaad/call-url` → `wss://apps.sarvam.ai/...`) + `sarvam-conv-ai-sdk` (`SarvamOnStartTool`, `SarvamTool`, `SarvamOnEndTool`) & HMAC `/api/samvaad/webhook` | Powers live 11-language Jan Aushadhi voice helpline calls with zero client key exposure, 25 pharma `speech_hotwords`, mid-call `/api/samvaad/verify-medicine`, and Standard Webhooks HMAC-SHA256 ([`docs/voice-agent.md`](docs/voice-agent.md), [`samvaad_voice_agent.py`](bachatsetu/samvaad_voice_agent.py)). |
-| **11** | **Cowork** | Deployed Cowork Agent `01MARMSQ2WQA6667NR1NF2X3AQ` (`v5` on `https://chat.sarvam.ai`, `sarvam-managed-agents` sessions + `/v1/conversations` & `/v1/responses`) + Custom MCP App `01MATSA0E74357CPV6TC5N4DMS` (`POST /mcp`, 4 tools) + Workspace Skill `01MARMSPJEPC7P598JYDPWYXNG` ([`cowork/SKILL.md`](cowork/SKILL.md)) | Screen-1 **`🤖 Cowork`** tab & scheduled monthly household auditor invoking `verify_medicine_basket`, `find_jan_aushadhi_kendras`, `match_household_subsidies`, and `plan_annual_refill_ledger` server-to-server over Streamable HTTP MCP ([`docs/cowork.md`](docs/cowork.md), [`cowork_agent.py`](bachatsetu/cowork_agent.py)). |
+| **11** | **Cowork** | Deployed Cowork Agent `01MARMSQ2WQA6667NR1NF2X3AQ` (`v5` on `https://chat.sarvam.ai`, `sarvam-managed-agents` sessions + `/v1/conversations` & `/v1/responses`) + Custom MCP App `01MATSA0E74357CPV6TC5N4DMS` (`POST /mcp`, 5 tools) + Workspace Skill `01MARMSPJEPC7P598JYDPWYXNG` ([`cowork/SKILL.md`](cowork/SKILL.md)) | Screen-1 **`🤖 Cowork`** tab & scheduled monthly household auditor invoking `verify_medicine_basket`, `find_jan_aushadhi_kendras`, `match_household_subsidies`, `plan_annual_refill_ledger`, and `compare_family_member_prescriptions` server-to-server over Streamable HTTP MCP ([`docs/cowork.md`](docs/cowork.md), [`cowork_agent.py`](bachatsetu/cowork_agent.py)). |
 
 ---
 
@@ -145,7 +145,7 @@ cp .env.example .env
 export SARVAM_API_KEY="your_sarvam_api_key"
 ```
 
-### 3. Run the 21-Test Clinical, Refill-Ledger, MCP & Agent Invariant Suite + Start Server
+### 3. Run the 24-Test Clinical, Multi-Member, Refill-Ledger, MCP & Agent Invariant Suite + Start Server
 ```bash
 pytest -v
 uvicorn app:app --host 0.0.0.0 --port 7860
@@ -154,8 +154,8 @@ Open **`http://localhost:7860`** in your browser.
 
 ### 4. Self-Contained Docker Build (Bundles Pure-Rust `Samyama Graph v1.18.0`)
 ```bash
-docker build -t bachatsetu:v2.6.0 .
-docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:v2.6.0
+docker build -t bachatsetu:v2.7.0 .
+docker run --rm -p 7860:7860 -e SARVAM_API_KEY="$SARVAM_API_KEY" bachatsetu:v2.7.0
 ```
 
 ---

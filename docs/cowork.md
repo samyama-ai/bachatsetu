@@ -9,11 +9,12 @@ BachatSetu integrates **Sarvam Cowork** (`https://indus.sarvam.ai/indus` & `http
    - Executes turns via `sma.agents.sessions.create` + `sma.agents.sessions.turns.stream` (`x-panja-origin: managed_agents`), backed by direct `POST /v1/conversations` + `POST /v1/responses` SSE streaming (`run_cowork_direct_rest_turn`) and a deterministic `cowork/SKILL.md` offline fallback (`GET /api/cowork/settings`).
 3. **Registered Custom Remote Streamable HTTP MCP Connector (`https://bachatsetu.azurewebsites.net/mcp`):**
    - **Registered Cowork MCP App ID:** `01MATSA0E74357CPV6TC5N4DMS` (`auth_type: none`, Streamable HTTP JSON-RPC `2.0`).
-   - Exposes **4 read-only clinical & civic tools** (`annotations: {readOnlyHint: true, openWorldHint: false}`):
+   - Exposes **5 read-only clinical & civic tools** (`annotations: {readOnlyHint: true, openWorldHint: false}`):
      - `verify_medicine_basket`: Salt-exact PMBJP Jan Aushadhi generic verification (`Samyama Graph` + `Sarvam Prism` System-1 safety gate) with `₹0` counted on `SAFETY_BLOCKED` items.
      - `find_jan_aushadhi_kendras`: Official `22,306`-store PMBJP Kendra lookup by 6-digit Indian PIN code with Google Maps GPS links.
      - `match_household_subsidies`: Hard jurisdiction-locked Central + State `myScheme` (`4,693` schemes, `0` cross-state leaks) & `PM Surya Ghar` rooftop-solar benefits.
      - `plan_annual_refill_ledger`: Carryover-aware 12-month (`Jan–Dec 2027`) integer strip shopping schedule & quarterly Rupee savings milestones.
+     - `compare_family_member_prescriptions`: Multi-member Indian household prescription audit (Father, Mother, Grandparent, Child) with per-member savings & safety guardrails.
 4. **Published Cowork Workspace Skill ([`cowork/SKILL.md`](../cowork/SKILL.md)):**
    - **Published Skill ID:** `01MARMSPJEPC7P598JYDPWYXNG` (`bachatsetu-household-savings-auditor`), registered programmatically via `create_skill` + `publish_skill(..., scope="workspace")`.
 

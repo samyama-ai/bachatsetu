@@ -573,7 +573,7 @@ def test_cowork_settings_screen1_tab_and_mcp_refill_ledger_tool() -> None:
 def test_healthz_resilience_and_readme_five_dimension_judge_map() -> None:
     """Verify `/healthz` resilience telemetry and canonical 11 Sarvam product names + 5 rubric dimensions in README."""
     hz = client.get("/healthz").json()
-    assert hz["version"] == "2.6.0"
+    assert hz["version"] == "2.7.0"
     res = hz["resilience"]
     assert res["prism_fail_closed_zero_rupee_safety_guard"] is True
     assert res["cowork_server_side_remote_mcp_plus_deterministic_fallback"] is True
@@ -595,6 +595,92 @@ def test_healthz_resilience_and_readme_five_dimension_judge_map() -> None:
         assert f"**{canonical_product}**" in readme_txt, f"Missing canonical bold name in README: {canonical_product}"
     for rubric_dim in ["Does it work?", "Sarvam depth", "Usefulness", "Originality", "Polish"]:
         assert rubric_dim in readme_txt, f"Missing rubric dimension in README: {rubric_dim}"
+
+
+def test_multi_member_household_prescription_breakdown_and_child_safety_guard() -> None:
+    """Verify per-member household aggregation keeps pediatric SAFETY_BLOCKED items strictly at Rs. 0 savings."""
+    r = client.post(
+        "/api/analyze",
+        json={
+            "items": [
+                {"name": "Glycomet-GP 2 Tablet PR", "monthly_units": 30, "member": "Father (72)"},
+                {"name": "Telma 40 Tablet", "monthly_units": 30, "member": "Father (72)"},
+                {"name": "Thyronorm 50mcg Tablet", "monthly_units": 30, "member": "Mother (68)"},
+                {"name": "Augmentin DDS Suspension", "monthly_units": 1, "member": "Child (6)"},
+            ],
+            "state": "Delhi",
+            "pin_code": "110001",
+            "use_prism": False,
+        },
+    )
+    assert r.status_code == 200
+    d = r.json()
+    members = {m["member"]: m for m in d["family_members_breakdown"]}
+    assert set(members.keys()) == {"Father (72)", "Mother (68)", "Child (6)"}
+    assert members["Father (72)"]["verified_match_count"] == 2
+    assert members["Father (72)"]["annual_savings_inr"] > 5000
+    assert members["Mother (68)"]["verified_match_count"] == 1
+    assert members["Mother (68)"]["annual_savings_inr"] > 150
+    assert members["Child (6)"]["verified_match_count"] == 0
+    assert members["Child (6)"]["safety_blocked_count"] == 1
+    assert members["Child (6)"]["annual_savings_inr"] == 0.0
+
+
+def test_offline_html_family_savings_dossier_export() -> None:
+    """Verify `POST /api/export-dossier` returns a standalone, offline-ready HTML report with zero external JS."""
+    r = client.post(
+        "/api/export-dossier",
+        json={
+            "items": [
+                {"name": "Ecosprin 75 Tablet", "monthly_units": 30, "member": "Grandfather (61)"},
+                {"name": "Clopilet 75 Tablet", "monthly_units": 30, "member": "Grandfather (61)"},
+                {"name": "Augmentin DDS Suspension", "monthly_units": 1, "member": "Child (6)"},
+            ],
+            "state": "Karnataka",
+            "pin_code": "560001",
+            "electricity_monthly_inr": 2400,
+            "use_prism": False,
+        },
+    )
+    assert r.status_code == 200
+    assert "text/html" in r.headers.get("content-type", "")
+    assert "bachatsetu_family_savings_dossier_2027.html" in r.headers.get("content-disposition", "")
+    body = r.text
+    assert "Grandfather (61)" in body
+    assert "Child (6)" in body
+    assert "₹0.00 counted" in body
+    assert "PMBJK" in body
+    assert "<script" not in body.lower()
+
+
+def test_mcp_compare_family_member_prescriptions_tool() -> None:
+    """Verify the 5th Remote Streamable HTTP MCP tool `compare_family_member_prescriptions`."""
+    r = client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 55,
+            "method": "tools/call",
+            "params": {
+                "name": "compare_family_member_prescriptions",
+                "arguments": {
+                    "members": [
+                        {"member": "Father (72)", "medicine_name": "Telma 40 Tablet", "monthly_units": 30},
+                        {"member": "Mother (68)", "medicine_name": "Atorva 20 Tablet", "monthly_units": 30},
+                        {"member": "Child (6)", "medicine_name": "Augmentin DDS Suspension", "monthly_units": 1},
+                    ],
+                    "state": "Delhi",
+                    "pin_code": "110001",
+                },
+            },
+        },
+    )
+    assert r.status_code == 200
+    sc = r.json()["result"]["structuredContent"]
+    mb = {m["member"]: m for m in sc["family_members_breakdown"]}
+    assert mb["Father (72)"]["verified_match_count"] == 1
+    assert mb["Mother (68)"]["verified_match_count"] == 1
+    assert mb["Child (6)"]["annual_savings_inr"] == 0.0
 
 
 def test_sarvam_automated_repo_scanner_and_confidentiality_compliance() -> None:

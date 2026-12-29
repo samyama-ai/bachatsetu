@@ -44,6 +44,7 @@ from bachatsetu.cowork_agent import (
     load_cowork_skill_markdown,
     run_cowork_household_audit,
 )
+from bachatsetu.family_dossier import render_offline_family_dossier_html
 from bachatsetu.refill_ledger import build_2027_refill_ledger
 from bachatsetu.graph_engine import (
     INDIAN_STATES_AND_UTS,
@@ -96,8 +97,8 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BachatSetu (बचत-सेतु) v2.6.0 — Multilingual Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
-    version="2.6.0",
+    title="BachatSetu (बचत-सेतु) v2.7.0 — Multilingual Family Medicine, Kendra Locator, Cowork & Voice Agent Savings Engine",
+    version="2.7.0",
     lifespan=_lifespan,
 )
 
@@ -133,6 +134,7 @@ def _extract_user_sarvam_key(request: Request) -> str | None:
 class MedicineLineInput(BaseModel):
     name: str
     monthly_units: float = 30.0
+    member: str = "Family"
     billed_mrp: float = 0.0
     billed_line_total_inr: float = 0.0
 
@@ -466,6 +468,33 @@ def api_refill_ledger(req: AnalyzeBasketRequest, request: Request) -> dict[str, 
         nearby_kendras=res.get("nearby_kendras"),
     )
     return {"ok": True, "abstained": res.get("abstained", False), "totals": res.get("totals"), "refill_ledger_2027": ledger}
+
+
+@app.post("/api/export-dossier", response_class=HTMLResponse)
+def api_export_offline_dossier(req: AnalyzeBasketRequest, request: Request) -> HTMLResponse:
+    """Generate a standalone, offline-viewable & print-ready HTML Family Medicine & 2027 Savings Dossier."""
+    _check_rate_limit(_client_ip(request))
+    user_key = _extract_user_sarvam_key(request)
+    res = engine.analyze_basket(
+        items=[it.model_dump() for it in req.items] if req.items else None,
+        freeform_query=req.freeform_query,
+        state=req.state,
+        pin_code=req.pin_code,
+        age=req.age,
+        gender=req.gender,
+        electricity_monthly_inr=req.electricity_monthly_inr,
+        target_language=req.target_language,
+        use_prism=req.use_prism,
+        api_key_override=user_key,
+    )
+    html_doc = render_offline_family_dossier_html(res)
+    return HTMLResponse(
+        content=html_doc,
+        headers={
+            "Content-Disposition": 'attachment; filename="bachatsetu_family_savings_dossier_2027.html"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/cowork/skill")

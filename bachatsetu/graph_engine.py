@@ -1122,6 +1122,7 @@ class BachatSetuGraphEngine:
 
         for idx_it, raw_it, b_rec, direct_g in resolved_batch:
             raw_name = str(raw_it.get("name") or "").strip()
+            member_name = str(raw_it.get("member") or "Family").strip() or "Family"
             monthly_units = max(1.0, min(1000.0, float(raw_it.get("monthly_units") or 30.0)))
             billed_line_total = float(raw_it.get("billed_line_total_inr") or 0.0)
             billed_pack_mrp = float(raw_it.get("billed_mrp") or 0.0)
@@ -1133,6 +1134,7 @@ class BachatSetuGraphEngine:
                 g_edges.append({"source": "household", "target": bn_id, "rel": "QUERIED"})
                 line_results.append({
                     "input_name": raw_name,
+                    "member": member_name,
                     "status": "UNRECOGNIZED_ITEM",
                     "safety_badge": "Unverified Name — Excluded from Savings",
                     "monthly_units": monthly_units,
@@ -1250,6 +1252,7 @@ class BachatSetuGraphEngine:
 
                     line_results.append({
                         "input_name": raw_name,
+                        "member": member_name,
                         "status": "EXACT_VERIFIED",
                         "safety_badge": "Exact Salt, Strength & Form Verified",
                         "brand": {
@@ -1322,6 +1325,7 @@ class BachatSetuGraphEngine:
 
             line_results.append({
                 "input_name": raw_name,
+                "member": member_name,
                 "status": guardrail_type,
                 "safety_badge": (
                     "Safety Guardrail: Strength Mismatch Blocked"
@@ -1454,7 +1458,10 @@ class BachatSetuGraphEngine:
             d_res = self.sarvam.generate_doctor_checklist_105b("\n".join(facts), language_label=lang_lbl, api_key_override=api_key_override)
             doctor_checklist = d_res.get("note", "")
 
+        from bachatsetu.family_dossier import summarize_by_family_member
         from bachatsetu.refill_ledger import build_2027_refill_ledger
+
+        family_members_breakdown = summarize_by_family_member(line_results)
 
         totals_obj = {
             "monthly_brand_inr": round(total_monthly_brand, 2),
@@ -1493,6 +1500,7 @@ class BachatSetuGraphEngine:
             "interactions": interactions,
             "subsidies": subsidies,
             "nearby_kendras": nearby_kendras,
+            "family_members_breakdown": family_members_breakdown,
             "refill_ledger_2027": refill_ledger_2027,
             "graph_topology": {"nodes": g_nodes, "edges": g_edges},
             "totals": totals_obj,

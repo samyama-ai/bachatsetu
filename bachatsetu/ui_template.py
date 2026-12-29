@@ -15,7 +15,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachatSetu (बचत-सेतु) v2.6 · Save up to 80% on Family Medicine & Household Bills</title>
+<title>BachatSetu (बचत-सेतु) v2.7 · Save up to 80% on Family Medicine & Household Bills</title>
 <meta name="description" content="Snap or speak any Indian medicine bill or household expense; uncover salt-verified PMBJP Jan Aushadhi generic prices, 22,306 nearby Kendra pharmacies by PIN, and state subsidy savings in 11 Indian languages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BachatSetu (बचत-सेतु) · Cut Family Medicine & Household Bills by up to 80% — Safely">
@@ -622,7 +622,7 @@ input:focus, select:focus, textarea:focus {
             Indus Cowork Managed Agent &amp; Remote HTTP MCP
           </div>
           <div style="font-size:11.8px;color:#475569;margin-bottom:9px;line-height:1.45">
-            Runs persistent agent <code>01MARMSQ2WQA6667NR1NF2X3AQ</code> on <code>chat.sarvam.ai</code> using Workspace Skill <code>cowork/SKILL.md</code> and live server-to-server Streamable HTTP MCP (<code>POST /mcp</code> · 4 tools).
+            Runs persistent agent <code>01MARMSQ2WQA6667NR1NF2X3AQ</code> on <code>chat.sarvam.ai</code> using Workspace Skill <code>cowork/SKILL.md</code> and live server-to-server Streamable HTTP MCP (<code>POST /mcp</code> · 5 tools).
           </div>
           <button class="btn-primary" id="coworkPaneRunBtn" style="margin-bottom:8px;background:linear-gradient(135deg,#3730A3 0%,#4F46E5 100%);box-shadow:0 6px 16px rgba(67,56,202,0.25)" onclick="runCoworkLiveAudit(true)">
             🤖 Run Live Sarvam Cowork Monthly Audit →
@@ -882,21 +882,29 @@ function renderBasket() {
     el.innerHTML = '<div style="font-size:12.5px;color:#64748B;padding:10px;text-align:center;background:#F8FAFC;border-radius:10px">Basket is empty — search a medicine above or click a 1-click preset.</div>';
     return;
   }
-  el.innerHTML = BASKET.map((it, idx) => `
+  const memberOpts = ['Family', 'Father (72)', 'Mother (68)', 'Father (55)', 'Mother (48)', 'Grandfather (61)', 'Daughter (22)', 'Child (6)', 'Self'];
+  el.innerHTML = BASKET.map((it, idx) => {
+    const curM = it.member || 'Family';
+    const opts = Array.from(new Set([curM, ...memberOpts])).map(m =>
+      `<option value="${esc(m)}" ${m === curM ? 'selected' : ''}>${esc(m)}</option>`
+    ).join('');
+    return `
     <div class="basket-row">
       <div class="basket-row-name" title="${esc(it.name)}">${esc(it.name)}</div>
+      <select style="width:94px;padding:4px 5px;font-size:11.5px;border-radius:7px"
+              onchange="BASKET[${idx}].member=this.value;runBasketAnalysis(false)" title="Household Member">${opts}</select>
       <input type="number" class="qty-input" min="1" max="600" value="${it.monthly_units}"
              onchange="BASKET[${idx}].monthly_units=Math.max(1,Number(this.value)||30);runBasketAnalysis(false)" title="Units per month">
       <button class="rm-btn" onclick="BASKET.splice(${idx},1);renderBasket();if(BASKET.length)runBasketAnalysis(false)" title="Remove">✕</button>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function loadPreset(idx) {
   const p = BOOT.sample_bills[idx];
   if (!p) return;
   document.querySelectorAll('.preset-card').forEach((c, i) => c.classList.toggle('selected', i === idx));
-  BASKET = p.items.map(x => ({name: x.name, monthly_units: x.monthly_units}));
+  BASKET = p.items.map(x => ({name: x.name, monthly_units: x.monthly_units, member: x.member || 'Family'}));
   document.getElementById('stateSelect').value = p.state;
   document.getElementById('pinInput').value = p.pin_code || '';
   document.getElementById('ageInput').value = p.age || '';
@@ -932,6 +940,60 @@ async function runBasketAnalysis(includeDocNote = false) {
   } finally {
     btn.disabled = false;
     btn.textContent = origTxt;
+  }
+}
+
+function renderFamilyMemberStrip(members) {
+  if (!members || !members.length) return '';
+  if (members.length === 1 && members[0].member === 'Family') return '';
+  const cards = members.map(m => {
+    const isGuardOnly = m.verified_match_count === 0 && m.safety_blocked_count > 0;
+    return `<div style="background:${isGuardOnly ? '#FFFBEB' : '#FFFFFF'};border:1.5px solid ${isGuardOnly ? '#FDE68A' : '#C7D2FE'};border-radius:12px;padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
+        <b style="font-size:13px;color:#1E1B4B">👤 ${esc(m.member)}</b>
+        <span class="badge-pill ${isGuardOnly ? 'warn' : 'ok'}" style="font-size:10.5px;padding:2px 7px">
+          ${isGuardOnly ? '🛡️ Safety Guarded (₹0)' : ('Save ' + fmtInr(m.annual_savings_inr) + '/yr')}
+        </span>
+      </div>
+      <div style="font-size:11.8px;color:#475569">
+        ${isGuardOnly
+          ? `${m.safety_blocked_count} item kept on doctor-prescribed brand`
+          : `Monthly: <span style="text-decoration:line-through;color:#94A3B8">${fmtInr(m.monthly_brand_inr)}</span> → <b style="color:#065F46">${fmtInr(m.monthly_pmbjp_inr)}</b> (${m.savings_pct}% off)`}
+      </div>
+    </div>`;
+  }).join('');
+  return `<div style="margin-bottom:15px">
+    <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:7px">👨‍👩‍👧‍👦 Multi-Member Household Prescription Breakdown</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px">${cards}</div>
+  </div>`;
+}
+
+async function downloadOfflineHtmlDossier() {
+  if (!LAST_ANALYSIS) return;
+  try {
+    const payload = {
+      items: BASKET,
+      state: document.getElementById('stateSelect').value,
+      pin_code: document.getElementById('pinInput').value.trim(),
+      age: Number(document.getElementById('ageInput').value) || null,
+      electricity_monthly_inr: Number(document.getElementById('elecInput').value) || 0,
+      target_language: document.getElementById('langSelect').value,
+      use_prism: false,
+    };
+    const r = await fetch('/api/export-dossier', {method: 'POST', headers: apiHeaders(true), body: JSON.stringify(payload)});
+    const htmlTxt = await r.text();
+    const blob = new Blob([htmlTxt], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'bachatsetu_family_savings_dossier_2027.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded offline HTML Family Savings & Doctor Dossier!');
+  } catch (err) {
+    showToast('Export error: ' + err.message);
   }
 }
 
@@ -1235,6 +1297,9 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
         <button class="btn-doc-note" onclick="downloadRefillCalendarIcs()">
           📅 2027 Refill Reminder (.ics)
         </button>
+        <button class="btn-doc-note" onclick="downloadOfflineHtmlDossier()">
+          📄 Offline HTML Dossier
+        </button>
         <button class="btn-doc-note" onclick="window.print()">
           🖨️ Print / Save PDF
         </button>
@@ -1250,6 +1315,7 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
     </div>`;
   }
 
+  html += renderFamilyMemberStrip(data.family_members_breakdown);
   html += renderSubgraphSvg(data.graph_topology);
   html += renderRefillLedger2027(data.refill_ledger_2027);
 
@@ -1270,6 +1336,7 @@ function renderAnalysisResults(data, extraHeaderHtml = '') {
           <div class="med-header">
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <span class="badge-pill ok">✓ ${esc(item.safety_badge)}</span>
+              ${item.member && item.member !== 'Family' ? `<span class="badge-pill" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1">👤 ${esc(item.member)}</span>` : ''}
               ${prismPill}
             </div>
             <div style="font-weight:800;color:var(--emerald);font-size:15px">
