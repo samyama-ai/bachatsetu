@@ -66,6 +66,7 @@ DEMO_VIDEO_PATH = ROOT_DIR / "extra" / "bachatsetu-walkthrough.mp4"
 DEMO_GIF_PATH = ROOT_DIR / "extra" / "bachatsetu-preview.gif"
 DECK_PDF_PATH = ROOT_DIR / "extra" / "BachatSetu_Sarvam_Hackathon_Deck.pdf"
 SAMPLE_PDF_PATH = ROOT_DIR / "extra" / "sample_chennai_600004_invoice.pdf"
+TTS_SAMPLE_MP3_PATH = ROOT_DIR / "extra" / "bulbul_pharma_pin_sample.mp3"
 
 engine = BachatSetuGraphEngine()
 
@@ -226,6 +227,14 @@ def serve_sample_invoice_pdf():
     if not SAMPLE_PDF_PATH.exists():
         raise HTTPException(status_code=404, detail="Sample PDF invoice not found.")
     return FileResponse(SAMPLE_PDF_PATH, media_type="application/pdf")
+
+
+@app.api_route("/tts_sample.mp3", methods=["GET", "HEAD"])
+def serve_tts_sample_mp3():
+    """Serve public Bulbul pharmaceutical & PIN-code prosody sample audio for speech evaluation."""
+    if not TTS_SAMPLE_MP3_PATH.exists():
+        raise HTTPException(status_code=404, detail="TTS sample MP3 not found.")
+    return FileResponse(TTS_SAMPLE_MP3_PATH, media_type="audio/mpeg")
 
 
 @app.get("/healthz")

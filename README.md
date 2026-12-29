@@ -4,7 +4,7 @@
 > *Snap or speak any Indian medicine bill or household expense — uncover salt-exact government **PMBJP Jan Aushadhi** generic savings (`2,052` priced official codes vs. `253,973` Indian brands), a carryover-aware **2027 Monthly Refill Pack Ledger**, nearest official **Jan Aushadhi Kendra** stores by 6-digit PIN (`22,306` stores across `9,016` PIN codes), clinical drug-interaction alerts, and state-verified **`myScheme`** household subsidies (`4,693` schemes), spoken back in your language.*
 
 - **Live 24/7 HTTPS App (Zero Sign-Up):** [`https://bachatsetu.azurewebsites.net`](https://bachatsetu.azurewebsites.net)
-- **🎬 22-Second HD Product Walkthrough Video (1920×1200 @ 30fps MP4):** [`https://bachatsetu.azurewebsites.net/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4) · [GitHub Raw MP4](https://github.com/samyama-ai/bachatsetu/raw/main/extra/bachatsetu-walkthrough.mp4)
+- **🎬 2-Minute Bulbul-Narrated HD Product Walkthrough Video (1920×1200 @ 30fps MP4 + Audio):** [`https://bachatsetu.azurewebsites.net/demo.mp4`](https://bachatsetu.azurewebsites.net/demo.mp4) · [GitHub Raw MP4](https://github.com/samyama-ai/bachatsetu/raw/main/extra/bachatsetu-walkthrough.mp4)
 - **📑 Hosted 7-Slide Presentation Deck (PDF):** [`https://bachatsetu.azurewebsites.net/deck.pdf`](https://bachatsetu.azurewebsites.net/deck.pdf) ([`extra/BachatSetu_Sarvam_Hackathon_Deck.pdf`](extra/BachatSetu_Sarvam_Hackathon_Deck.pdf))
 - **🤖 Remote Streamable HTTP MCP Endpoint (Sarvam Cowork):** `https://bachatsetu.azurewebsites.net/mcp` ([`docs/cowork.md`](docs/cowork.md)) · **Samvaad Helpline Guide:** [`docs/voice-agent.md`](docs/voice-agent.md)
 - **Team:** **`Samyama`** (Sandeep Kunkunuru & Madhulatha Mandarapu · [Samyama.AI](https://samyama.ai)) · **License:** Apache-2.0
